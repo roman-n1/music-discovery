@@ -46,7 +46,12 @@ fun main() =
             val discovery = remember { MetaBrainzClient(engine, USER_AGENT) }
             val root =
                 remember {
-                    DesktopRoot(DefaultComponentContext(lifecycle), DesktopDiscoveryFiles(window), discovery)
+                    DesktopRoot(
+                        DefaultComponentContext(lifecycle),
+                        DesktopDiscoveryFiles(window),
+                        discovery,
+                        DesktopDraftStore(desktopDatabasePath()),
+                    )
                 }
             DisposableEffect(root) {
                 lifecycle.resume()
@@ -75,6 +80,7 @@ internal class DesktopRoot(
     context: ComponentContext,
     files: DiscoveryFiles,
     discovery: OpenDiscovery,
+    drafts: DraftStore,
     now: () -> Instant = Instant::now,
 ) {
     private val navigation = StackNavigation<Route>()
@@ -86,8 +92,14 @@ internal class DesktopRoot(
             initialConfiguration = Route.Discovery,
         ) { route, childContext ->
             when (route) {
-                Route.Discovery -> DesktopChild.Discovery(DiscoveryComponent(childContext, files, discovery, now))
-                Route.Integrations -> DesktopChild.Integrations
+                Route.Discovery -> {
+                    val component = DiscoveryComponent(childContext, files, discovery, drafts, now)
+                    DesktopChild.Discovery(component)
+                }
+
+                Route.Integrations -> {
+                    DesktopChild.Integrations
+                }
             }
         }
 
@@ -100,12 +112,13 @@ internal class DiscoveryComponent(
     context: ComponentContext,
     files: DiscoveryFiles,
     discovery: OpenDiscovery,
+    drafts: DraftStore,
     now: () -> Instant,
 ) {
     private val store =
         context.retainedMachine(
             key = "desktop-online-discovery",
-            machine = discoveryMachine(files, discovery, now),
+            machine = discoveryMachine(files, discovery, drafts, now),
             initial = DiscoveryState.Start,
         )
 

@@ -31,7 +31,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.util.zip.ZipFile
+import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.deleteRecursively
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -89,6 +91,14 @@ class OnlineDiscoveryTest {
         }
 
     @Test
+    fun savedDraftRestoresAcrossRootsWithoutReplayingNetworkConsent() =
+        runBlocking {
+            withContext(Dispatchers.Swing) {
+                withTimeout(10_000) { verifyDraftAcrossRoots() }
+            }
+        }
+
+    @Test
     fun retryKeepsCatalogPositionAndRejectsStaleResultAfterCancellation() =
         runTest {
             val directory = createTempDirectory()
@@ -97,7 +107,13 @@ class OnlineDiscoveryTest {
             val providers = SuspendedCatalog()
             val store =
                 MachineStore(
-                    discoveryMachine(ScenarioFiles(directory.resolve("report.zip")), providers) { current },
+                    discoveryMachine(
+                        ScenarioFiles(directory.resolve("report.zip")),
+                        providers,
+                        DesktopDraftStore(directory.resolve("library.sqlite")),
+                    ) {
+                        current
+                    },
                     DiscoveryState.Start,
                     this,
                     coroutineContext = StandardTestDispatcher(testScheduler),
@@ -171,7 +187,8 @@ private suspend fun verifyDesktopRun() {
     val destination = directory.resolve("report.zip")
     val lifecycle = LifecycleRegistry()
     val providers = ScenarioProviders()
-    val root = DesktopRoot(DefaultComponentContext(lifecycle), ScenarioFiles(destination), providers)
+    val drafts = DesktopDraftStore(directory.resolve("library.sqlite"))
+    val root = DesktopRoot(DefaultComponentContext(lifecycle), ScenarioFiles(destination), providers, drafts)
     lifecycle.resume()
     try {
         val screen = assertIs<DesktopChild.Discovery>(root.stack.value.active.instance).component
@@ -223,6 +240,58 @@ private suspend fun verifyDesktopRun() {
         lifecycle.destroy()
         Files.deleteIfExists(destination)
         Files.delete(directory)
+    }
+}
+
+@OptIn(ExperimentalPathApi::class)
+private suspend fun verifyDraftAcrossRoots() {
+    val directory = createTempDirectory()
+    val files = ScenarioFiles(directory.resolve("report.zip"))
+    val drafts = DesktopDraftStore(directory.resolve("library.sqlite"))
+    val firstProviders = ScenarioProviders()
+    try {
+        withDiscoveryRoot(files, firstProviders, drafts) { screen ->
+            screen.press(screen.await<DiscoveryState.Start>(), DiscoveryAction.OpenCsv)
+            screen.press(screen.await<DiscoveryState.CatalogConsent>(), DiscoveryAction.ApproveCatalog)
+            val review = screen.await<DiscoveryState.Review>()
+            screen.press(review, DiscoveryAction.Select(review.request, studio))
+            screen.press(screen.await<DiscoveryState.CountConsent>(), DiscoveryAction.SaveDraft)
+            screen.await<DraftScreen.SavedDraft>()
+            assertTrue(firstProviders.counts.isEmpty())
+        }
+        val secondProviders = ScenarioProviders()
+        withDiscoveryRoot(files, secondProviders, drafts) { screen ->
+            screen.press(screen.await<DiscoveryState.Start>(), DiscoveryAction.LoadDraft)
+            screen.press(screen.await<DraftScreen.SavedDraft>(), DiscoveryAction.ContinueDraft)
+            val consent = screen.await<DiscoveryState.CountConsent>()
+            assertEquals(
+                studio,
+                consent.session.confirmed
+                    .single()
+                    .recording.id,
+            )
+            assertTrue(secondProviders.queries.isEmpty())
+            assertTrue(secondProviders.counts.isEmpty())
+        }
+    } finally {
+        directory.deleteRecursively()
+    }
+}
+
+private suspend fun withDiscoveryRoot(
+    files: DiscoveryFiles,
+    providers: OpenDiscovery,
+    drafts: DraftStore,
+    verify: suspend (DiscoveryComponent) -> Unit,
+) {
+    val lifecycle = LifecycleRegistry()
+    val root = DesktopRoot(DefaultComponentContext(lifecycle), files, providers, drafts)
+    lifecycle.resume()
+    try {
+        val screen = assertIs<DesktopChild.Discovery>(root.stack.value.active.instance).component
+        verify(screen)
+    } finally {
+        lifecycle.destroy()
     }
 }
 

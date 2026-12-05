@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kmp)
+    alias(libs.plugins.ksp)
     alias(libs.plugins.serialization)
     alias(libs.plugins.detekt)
     alias(libs.plugins.compose.multiplatform)
@@ -14,6 +15,8 @@ kotlin {
             implementation(libs.json)
             implementation(libs.ktor.client)
             implementation(libs.coroutines)
+            implementation(libs.room.runtime)
+            implementation(libs.sqlite.bundled)
         }
         jvmMain {
             dependencies {
@@ -44,7 +47,19 @@ kotlin {
 }
 
 val ktlint = configurations.create("ktlint")
-dependencies { ktlint(libs.ktlint) }
+dependencies {
+    ktlint(libs.ktlint)
+    add("kspJvm", libs.room.compiler)
+}
+
+ksp {
+    arg(
+        "room.schemaLocation",
+        layout.projectDirectory
+            .dir("schemas")
+            .asFile.path,
+    )
+}
 tasks.register<JavaExec>("ktlintCheck") {
     classpath = ktlint
     mainClass.set("com.pinterest.ktlint.Main")

@@ -90,3 +90,12 @@ private fun PublicRead<Map<RecordingMbid, ListenCounts>>.validated(
     requested: List<RecordingMbid>,
 ): PublicRead<Map<RecordingMbid, ListenCounts>> =
     if (this is PublicRead.Available && value.keys != requested.toSet()) PublicRead.InvalidResponse else this
+
+@Serializable
+internal data class OmittedCsvTrack(
+    val track: LocalTrack,
+    val reason: OmittedReason,
+)
+
+@Serializable
+internal enum class OmittedReason { NoCandidate, Skipped }

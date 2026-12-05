@@ -49,5 +49,25 @@ internal sealed interface DiscoveryAction : Action {
         val result: FileOutcome,
     ) : DiscoveryAction
 
+    data object LoadDraft : DiscoveryAction
+
+    data object SaveDraft : DiscoveryAction
+
+    data object DeleteDraft : DiscoveryAction
+
+    data object ContinueDraft : DiscoveryAction
+
+    data class DraftLoaded(
+        val result: DraftLoad,
+    ) : DiscoveryAction
+
+    data class DraftWritten(
+        val result: DraftWrite,
+    ) : DiscoveryAction
+
+    data class DraftDeleted(
+        val result: DraftWrite,
+    ) : DiscoveryAction
+
     data object Reset : DiscoveryAction
 }

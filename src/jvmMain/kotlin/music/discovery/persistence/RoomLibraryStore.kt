@@ -1,0 +1,68 @@
+package music.discovery.persistence
+
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import kotlinx.coroutines.Dispatchers
+import music.discovery.Recipe
+import music.discovery.recipeJson
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
+
+internal class RoomLibraryStore(
+    private val database: LibraryDatabase,
+) : LibraryStore,
+    AutoCloseable {
+    private val dao = database.library()
+
+    override suspend fun storeRecipe(
+        id: RecipeId,
+        recipe: Recipe,
+    ) {
+        dao.putRecipe(RecipeRow(id.value, recipeJson.encodeToString(recipe)))
+    }
+
+    override suspend fun recipe(id: RecipeId): Stored<Recipe> = decodeStored(dao.recipe(id.value)?.payload)
+
+    override suspend fun storeReview(checkpoint: ReviewCheckpoint) {
+        dao.putReview(ReviewRow(payload = recipeJson.encodeToString(checkpoint)))
+    }
+
+    override suspend fun review(): Stored<ReviewCheckpoint> = decodeStored(dao.review()?.payload)
+
+    override suspend fun clearReview() = dao.clearReview()
+
+    override fun close() = database.close()
+}
+
+internal fun openLibrary(path: Path): RoomLibraryStore {
+    val absolute = path.toAbsolutePath()
+    createLibraryDirectory(absolute.parent)
+    val database =
+        Room
+            .databaseBuilder<LibraryDatabase>(absolute.toString())
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .build()
+    return RoomLibraryStore(database)
+}
+
+private inline fun <reified T> decodeStored(payload: String?): Stored<T> =
+    if (payload == null) {
+        Stored.Absent
+    } else {
+        try {
+            Stored.Present(recipeJson.decodeFromString<T>(payload))
+        } catch (_: IllegalArgumentException) {
+            Stored.Invalid
+        }
+    }
+
+private fun createLibraryDirectory(directory: Path) {
+    if ("posix" in directory.fileSystem.supportedFileAttributeViews()) {
+        val ownerOnly = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
+        Files.createDirectories(directory, ownerOnly)
+    } else {
+        Files.createDirectories(directory)
+    }
+}
