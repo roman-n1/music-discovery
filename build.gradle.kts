@@ -114,6 +114,9 @@ tasks.register<JavaExec>("generateArchive") {
 
 compose.desktop.application {
     mainClass = "music.discovery.desktop.DesktopKt"
+    nativeDistributions {
+        modules("java.net.http")
+    }
 }
 
 tasks.register<JavaExec>("discoverCsv") {

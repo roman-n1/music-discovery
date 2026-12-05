@@ -101,4 +101,4 @@ provider verification remain open. In-memory review is not claimed to survive pr
 
 Linux/JDK 21 verification: `./gradlew --no-daemon --dependency-verification=strict
 ktlintCheck detekt jvmTest createDistributable` passed with 39 JVM tests. The shipped JAR contains
-no synthetic fixture or offline preview. Hosted CI separately checks packaged window launch.
+no synthetic fixture or offline preview. Hosted CI separately checks the packaged Java HTTP module and window launch.
