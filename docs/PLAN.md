@@ -69,3 +69,7 @@ The first production path is CSV input → open catalog → identity review → 
 → export. Internet is required; API keys and account connections are not. The imported file is parsed
 on the client and never uploaded wholesale. Existing fixture and snapshot commands remain development
 tools, not a supported offline mode. Last.fm and Spotify are independent optional capabilities.
+
+Optional integration credentials must survive restart on the same device.
+See [ADR 0005](adr/0005-credential-storage.md): OS credential storage for secrets, Room for
+non-secret connection metadata. The base online path neither requires nor creates credentials.
