@@ -1,6 +1,7 @@
 # Implementation plan
 
-Source of truth: [specification](../SPECIFICATION.md). Do not conflate fixture support with provider support.
+Baseline requirements: [original specification](../SPECIFICATION.md). The later [online-only decision](adr/0004-capability-levels.md)
+supersedes its offline product assumptions. Do not conflate fixture support with provider support.
 
 | Stage | Status | Deliverable and exit check |
 | --- | --- | --- |
@@ -61,3 +62,10 @@ The 22 JVM tests passed with zero failures/errors/skips and the Linux distributi
 The production preview-machine test uses the bundled archive, requires a separate Save action,
 and reads the ZIP it creates. Local window startup could not be checked because the sandbox would
 not open an X11 socket; the hosted runner is the launch test, not a skipped check.
+
+### Online first run without credentials
+
+The first production path is CSV input → open catalog → identity review → public popularity evidence
+→ export. Internet is required; API keys and account connections are not. The imported file is parsed
+on the client and never uploaded wholesale. Existing fixture and snapshot commands remain development
+tools, not a supported offline mode. Last.fm and Spotify are independent optional capabilities.

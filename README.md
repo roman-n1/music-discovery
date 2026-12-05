@@ -1,5 +1,9 @@
 # Music Discovery
 
+Music Discovery is an online app. The first-run workflow will use public catalog data
+without requiring an account or API key. Existing synthetic demos and fixture tools are
+for development and verification, not an offline product mode. See [the decision](docs/adr/0004-capability-levels.md).
+
 An experimental Kotlin Multiplatform playlist generator, not a streaming player.
 This first slice only uses an explicitly synthetic fixture. It does not fetch Grammy data or connect
 to Last.fm or Spotify.

@@ -1,14 +1,31 @@
-# 0004: A useful app before connecting a provider
+# 0004: Online discovery without requiring credentials
 
-Status: proposed product direction. This is not an implementation or a live-provider test.
+Status: accepted product direction, 2026-12-05. This supersedes the earlier offline-first proposal.
+This document is a decision, not evidence that a live integration works.
 
-| User-facing mode | What it unlocks | Gate |
+Music Discovery is an online application. Internet access is required for its discovery workflow.
+The minimum tier requires neither an account nor an API key; there is no standalone offline mode.
+This does not imply a server or account for the app itself. Desktop and CLI remain the initial clients.
+
+| Capability | What it unlocks | Gate |
 | --- | --- | --- |
-| Local files | Import a local UTF-8 CSV (`title,artist,album`; album optional), preview rows and row errors, review duplicates and export CSV/JSON/ZIP. No account, network or upload. Keep unknown versions rather than silently merging them. | Verify import through CLI and Desktop using the same plan and reports. |
-| Open catalog | Optional online enrichment: resolve tracks/releases and identifiers through [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API), then fetch public per-recording counts from [ListenBrainz](https://listenbrainz.readthedocs.io/en/latest/users/api/popularity.html) for confirmed recording MBIDs. Show source, date and coverage. These are ListenBrainz counts, not Spotify streams or universal popularity. | Separate opt-in to send only fields needed for lookup; respect service use terms, rate limits and meaningful User-Agent; validate contracts/permissions. Missing counts are not zero; unmatched and ambiguous entries remain visible. |
-| Additional popularity source | Last.fm adds a separate popularity signal, not a replacement for offline features or a prerequisite for Spotify. Keep any comparison explicit and normalize comparable cohorts rather than summing raw counts. | API key plus terms and actual verification. |
-| Destination connection | Spotify authorization adds preview and direct export of confirmed matches where permitted. It works with a local playlist without requiring Last.fm. | OAuth PKCE and an authorized app/account; Development Mode constraints apply. Follow ADR 0003 for recovery. |
+| Open catalog | Choose a CSV with title and artist, optionally album; inspect record errors, look up recording candidates in [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) and confirm identities. Fetch public counts from [ListenBrainz](https://listenbrainz.readthedocs.io/en/latest/users/api/popularity.html) for confirmed recording MBIDs. Review and explicitly export CSV, JSON or ZIP. | Internet access plus request limits, terms, and contract verification. No account or key. |
+| Additional popularity source | Last.fm adds a separate source of evidence. Its counts must not be summed with ListenBrainz counts or described as Spotify streams. | API key, permitted use and actual verification. |
+| Playlist destination | Spotify adds direct export of confirmed matches. It does not require Last.fm. | OAuth PKCE, an authorized app/account and current Spotify limits. Follow ADR 0003 for recovery. |
 
-Model these as independent typed capabilities, not four cascading unlock gates, UI booleans or payment tiers. Ask for a new connection at the action that uses it. Keep local workflows usable offline and when provider requests fail. No Grammy crawling or claim of official coverage follows from this direction.
+- Parse and validate the CSV on the client. On the user's lookup action, send only the search fields
+  needed for MusicBrainz, not the whole file. Send only confirmed recording MBIDs to ListenBrainz.
+- Do not auto-select by search rank, silently merge duplicate-looking rows, or substitute zero for
+  missing observations. Mark unresolved, declined and unavailable results distinctly. Record source,
+  observation time and coverage. ListenBrainz counts represent its own audience.
+- Keep in-progress input and review state when the network fails; show which stage failed and allow
+  retry. Do not fall back to a fake result, an offline user mode, or synthetic provider data.
+- Use a meaningful app User-Agent, honor service limits, and keep optional integrations independent.
+  The app must not fetch official Grammy data automatically without verified permission.
+- Keep synthetic fixtures and mocked provider flows for reproducible development and CI. They are
+  not an offline product mode and never count as verification of live integrations.
 
-First milestone: one real user workflow `local CSV → validation and review → export` through the CLI and Desktop, without any provider client being invoked. Verify Unicode, quoted separators and newlines, malformed rows, input counts and non-destructive duplicate review. Next add MusicBrainz candidate matching and ListenBrainz counts behind explicit online enrichment with credential-free contract tests. Do not advertise live capability until separately verified.
+First acceptance path: `CSV → explicit MusicBrainz lookup → confirm recording identities →
+ListenBrainz evidence → review → export` through Desktop and CLI. Test without credentials in
+CI, including malformed input, ambiguous candidates, observed zero vs missing counts, provider
+failure/retry, and end-to-end export. Live behavior has a separate verification gate.
