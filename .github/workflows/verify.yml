@@ -5,29 +5,85 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: verify-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  jvm:
+  wrapper:
+    name: Gradle wrapper integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
+
+  source-quality:
+    name: Kotlin format and static analysis
+    needs: wrapper
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-      - uses: gradle/actions/wrapper-validation@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
         with:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
-      - name: Check and run the synthetic fixture
+      - name: Check Kotlin formatting
+        run: ./gradlew --no-daemon --dependency-verification=strict ktlintCheck
+      - name: Run Detekt
+        if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon --dependency-verification=strict detekt
+
+  jvm:
+    needs: wrapper
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
+      - name: Run JVM, architecture and provider contract tests
+        run: ./gradlew --no-daemon --dependency-verification=strict jvmTest
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: music-discovery-jvm-test-reports
+          path: |
+            build/test-results/jvmTest/*.xml
+            build/reports/tests/jvmTest
+          if-no-files-found: warn
+
+  fixture-archives:
+    name: CLI and ZIP contract
+    needs: wrapper
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
+      - name: Generate both credential-free fixture archives
         run: >-
-          ./gradlew --no-daemon ktlintCheck detekt jvmTest fixtureCli validateSnapshot generateArchive createDistributable
-          -Psnapshot=examples/synthetic-snapshot.json
-      - name: Launch the packaged Desktop application
-        run: |
-          if ! command -v xwininfo >/dev/null || ! command -v xvfb-run >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y xvfb xauth x11-utils
-          fi
-          LANG=C.UTF-8 xvfb-run -a bash scripts/smoke-desktop.sh
+          ./gradlew --no-daemon --dependency-verification=strict
+          fixtureCli validateSnapshot generateArchive -Psnapshot=examples/synthetic-snapshot.json
+      - name: Verify archive manifests and expected playlist
+        run: python3 scripts/verify-fixture-archives.py build/discovery.zip build/archive-discovery.zip
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: music-discovery-synthetic-fixture
@@ -35,3 +91,27 @@ jobs:
             build/discovery.zip
             build/archive-discovery.zip
           if-no-files-found: error
+
+  desktop-linux:
+    name: Desktop Linux package and launch
+    needs: wrapper
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
+      - name: Build the Desktop distribution
+        run: ./gradlew --no-daemon --dependency-verification=strict createDistributable
+      - name: Launch the packaged Desktop application
+        run: |
+          if ! command -v xwininfo >/dev/null || ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb xauth x11-utils
+          fi
+          LANG=C.UTF-8 xvfb-run -a bash scripts/smoke-desktop.sh
