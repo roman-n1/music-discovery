@@ -23,3 +23,16 @@ Initial review: 2026-12-05. Only deterministic synthetic fixtures may be called 
 - Use [Ktor engines](https://ktor.io/docs/client-engines.html) on the adapter side. Verify the
   actual engine/target matrix when each adapter is compiled. Use MockEngine for ordinary tests;
   defer credentials and live checks.
+
+## M2 first slice
+
+- The versioned, local nomination import compares its rows to an independently supplied manifest
+  and preserves unresolved entries and provenance. It does not establish that a snapshot contains
+  all official nominations, nor fetch, copy or redistribute Grammy data.
+- The credential-free Last.fm contract tests use Ktor MockEngine and the project specification's
+  track.getInfo contract. The adapter reads global playcount only, preserves observed zero, rejects
+  unexpected recording versions, does not follow redirects, and exposes provider and HTTP rate
+  limits without forwarding upstream error bodies. Real Last.fm docs for these endpoint/terms pages
+  were inaccessible through this workspace (HTTP 406); no live request or credentials were used.
+  Album discovery, cache, retry orchestration, and authoritative recording-identity verification
+  are still open, so there is no user-facing integration advertised as connected.

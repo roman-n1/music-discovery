@@ -5,9 +5,9 @@ The first merge request is a foundation, not the complete MVP.
 | Criterion | Evidence in this slice | Still open |
 | --- | --- | --- |
 | AC-01 | Taxonomy tests: hierarchy, invalid cycle, stale IDs; fixture JSON recipe. | Editor tri-state UI, real editions, Room migration/restart. |
-| AC-02 | Synthetic reconciliation counts and exclusion test only. | Official Grammy snapshot, genre evidence across fields and completeness checks. |
+| AC-02 | Synthetic reconciliation/exclusion and explicit archive manifest mismatch tests. | Official Grammy snapshot, genre evidence across fields and completeness checks. |
 | AC-03 | Top-three test yields 2, 5, 3; separately nominated 1 remains; overlap retains both evidence records. | Catalog-backed identity verification. |
-| AC-04 | Tests distinguish incomplete from observed zero; deterministic consensus, union and fallback. | User-approved partial selection and live evidence/edition validation. |
+| AC-04 | Tests distinguish incomplete from observed zero; deterministic consensus, union and fallback; Last.fm mock preserves an observed zero. | User-approved partial selection and live evidence/edition validation. |
 | AC-05 | Split conservation and 100/100/50; Unicode and ZIP manifest checksums. | Soundiiz import compatibility and all export UI/workflows. |
 | AC-06 | Not implemented. | Mock Spotify recovery before any live writes. |
 | AC-07 | Statechart JVM compatibility transition, dedup/split properties, exclusion precedence. | Feature machine lifecycle, stale results, cancellation/retry/replay; mutation score not measured. |

@@ -6,7 +6,7 @@ Source of truth: [specification](../SPECIFICATION.md). Do not conflate fixture s
 | --- | --- | --- |
 | M0 | In progress | Confirm pinned toolchain and Actron API, document provider decisions, baseline verification and blockers. |
 | M1 | In progress | Common ranking, identity, grouping and recipe contracts; synthetic fixture → JVM CLI → auditable ZIP; tests. |
-| M2 | Not started | Permission-reviewed Grammy snapshots and versioned parser; Last.fm contract/caching/rate limiting; live verification separately. |
+| M2 | In progress | Permission-reviewed Grammy snapshots and versioned parser; Last.fm contract/caching/rate limiting; live verification separately. |
 | M3 | Not started | Desktop Compose + Decompose ChildStack + Actron retained screen machines; Room KMP recipes, job checkpoints and migration tests. |
 | M4 | Not started | Verified Spotify scopes and endpoints, mock export with reconcile/restart, explicit authorized account smoke. |
 | M5 | Out of MVP | Android/iOS compile and smoke, Web storage decision, additional providers. |
@@ -26,3 +26,8 @@ Read [architecture and engineering rules](ARCHITECTURE.md) before choosing a bou
 - Read both supplied source files in full. Inspected Actron beta.3 source, README, integration guide, absence policy, platform matrix, Decompose integration, and agent skills.
 - Public Maven Central served the pinned StateChart POM. No account-dependent data verified. See [providers](PROVIDERS.md).
 - Mutation tooling and scope qualification remain open; no mutation score was measured. Hosted CI, Desktop GUI, later targets and live providers remain unverified.
+
+### M2 checkpoint
+
+- Versioned local archive import and manifest reconciliation are usable via the JVM CLI. A manifest mismatch prevents use, and a complete import retains unresolved entries. Source permission for automated Grammy fetching remains unverified.
+- Ktor MockEngine covers the Last.fm read contract without keys. Keep it disconnected from the production UI until the source/identity/cache/retry policy and live verification gates pass.

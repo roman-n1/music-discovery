@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "sourceUrl": "https://example.invalid/snapshots/demo",
+  "expectedCategories": [{"value": "fixture/award"}],
+  "expectedNominations": ["sample-1"],
+  "snapshot": {
+    "edition": {"source": "synthetic-fixture", "id": "demo", "fetchedAt": "2026-12-05T00:00:00Z"},
+    "categories": [
+      {"id": {"value": "fixture/award"}, "parent": {"type": "music.discovery.Parent.Root"}, "label": "Synthetic award"}
+    ],
+    "nominations": [{
+      "id": "sample-1",
+      "category": {"value": "fixture/award"},
+      "sourceUrl": "https://example.invalid/snapshots/demo#sample-1",
+      "classification": {"type": "music.discovery.Classification.Review", "reason": "Synthetic entry with no verified genre"},
+      "entry": {"type": "music.discovery.Entry.Unresolved", "reason": "No verified catalog identity"}
+    }]
+  }
+}
