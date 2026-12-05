@@ -69,3 +69,25 @@ tasks.register<JavaExec>("validateSnapshot") {
     mainClass.set("music.discovery.SnapshotCliKt")
     providers.gradleProperty("snapshot").orNull?.let { args(it) }
 }
+
+tasks.register<JavaExec>("generateArchive") {
+    group = "application"
+    description = "Generate a ZIP from local nomination, recipe and observation JSON"
+    val compilation =
+        kotlin.targets
+            .getByName("jvm")
+            .compilations
+            .getByName("main")
+    dependsOn(compilation.compileTaskProvider)
+    classpath = files(compilation.output.allOutputs, configurations.getByName("jvmRuntimeClasspath"))
+    mainClass.set("music.discovery.ArchiveCliKt")
+    args(
+        providers.gradleProperty("archive").getOrElse("examples/demo/nomination-archive.json"),
+        providers.gradleProperty("recipe").getOrElse("examples/demo/recipe.json"),
+        providers.gradleProperty("observations").getOrElse("examples/demo/observations.json"),
+        providers.gradleProperty("archiveOutput").getOrElse("build/archive-discovery.zip"),
+    )
+    if (providers.gradleProperty("allowPartial").orNull == "true") {
+        args("--allow-partial")
+    }
+}

@@ -36,3 +36,17 @@ Initial review: 2026-12-05. Only deterministic synthetic fixtures may be called 
   were inaccessible through this workspace (HTTP 406); no live request or credentials were used.
   Album discovery, cache, retry orchestration, and authoritative recording-identity verification
   are still open, so there is no user-facing integration advertised as connected.
+
+### Last.fm documentation follow-up (2026-12-05)
+
+The [localized official album documentation](https://www.last.fm/fr/api/show/album.getInfo)
+confirms tracklist lookup by MusicBrainz identifier or artist and album. A matching album
+name is not evidence that the returned tracks belong to the nominated edition. Gate automatic
+ranking on release identity and tracklist evidence; leave ambiguous versions for review.
+
+The indexed [official API terms](https://www.last.fm/ru/api/tos) add storage, attribution and
+public-access constraints (notably §§2.7 and 3). Treat the stated 100 MB reasonable-usage cap as an
+upper limit subject to change, not as permission to persist or redistribute a cache.
+Before live enablement, verify current applicable terms, attribution and public-access conditions
+and set a narrower provider-specific storage policy. Local synthetic inputs and the CI artifact
+contain no Last.fm data.

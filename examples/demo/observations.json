@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "observations": [
+    {
+      "metric": {
+        "provider": "synthetic-fixture",
+        "name": "playcount"
+      },
+      "recording": {
+        "namespace": "fixture",
+        "value": "1"
+      },
+      "value": 10,
+      "observedAt": "2026-12-05T00:00:00Z"
+    },
+    {
+      "metric": {
+        "provider": "synthetic-fixture",
+        "name": "playcount"
+      },
+      "recording": {
+        "namespace": "fixture",
+        "value": "2"
+      },
+      "value": 50,
+      "observedAt": "2026-12-05T00:00:00Z"
+    },
+    {
+      "metric": {
+        "provider": "synthetic-fixture",
+        "name": "playcount"
+      },
+      "recording": {
+        "namespace": "fixture",
+        "value": "3"
+      },
+      "value": 30,
+      "observedAt": "2026-12-05T00:00:00Z"
+    },
+    {
+      "metric": {
+        "provider": "synthetic-fixture",
+        "name": "playcount"
+      },
+      "recording": {
+        "namespace": "fixture",
+        "value": "4"
+      },
+      "value": 20,
+      "observedAt": "2026-12-05T00:00:00Z"
+    },
+    {
+      "metric": {
+        "provider": "synthetic-fixture",
+        "name": "playcount"
+      },
+      "recording": {
+        "namespace": "fixture",
+        "value": "5"
+      },
+      "value": 40,
+      "observedAt": "2026-12-05T00:00:00Z"
+    }
+  ]
+}

@@ -31,3 +31,15 @@ Read [architecture and engineering rules](ARCHITECTURE.md) before choosing a bou
 
 - Versioned local archive import and manifest reconciliation are usable via the JVM CLI. A manifest mismatch prevents use, and a complete import retains unresolved entries. Source permission for automated Grammy fetching remains unverified.
 - Ktor MockEngine covers the Last.fm read contract without keys. Keep it disconnected from the production UI until the source/identity/cache/retry policy and live verification gates pass.
+
+
+### Offline archive generation
+
+- One JVM entry point consumes the same versioned recipe, nomination snapshot and popularity evidence files that later hosts can use. ZIP output stays behind explicit user action; incomplete manifests cannot be exported and incomplete plans need a separate opt-in.
+- End-to-end CI runs `generateArchive` against the synthetic demo. The supplied evidence is not a live Last.fm response and the fixture does not certify the official Grammy nomination set.
+- Keep moving without credentials: next establish the Desktop compile/launch path with the same offline workflow, define Room-owned recipe/job persistence, and exercise Spotify recovery behind mocked ports. Do not replace the missing provider permission, identity evidence or real account verification with synthetic success.
+
+Verification (JDK 21, checked-in Gradle wrapper, strict dependency verification):
+`./gradlew --no-daemon ktlintCheck detekt jvmTest fixtureCli validateSnapshot generateArchive -Psnapshot=examples/synthetic-snapshot.json`
+passed. JVM: 17 tests, zero failures/errors/skips. The archive demo generated one playlist with
+four entries: ranked tracks 2, 5 and 3 plus the separately nominated track 1.

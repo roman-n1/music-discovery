@@ -1,0 +1,21 @@
+{
+  "edition": {
+    "source": "synthetic-fixture",
+    "id": "demo",
+    "fetchedAt": "2026-12-05T00:00:00Z"
+  },
+  "titlePrefix": "Synthetic demo (not Grammy)",
+  "selected": [
+    {
+      "value": "fixture/album"
+    }
+  ],
+  "metrics": [
+    {
+      "metric": {
+        "provider": "synthetic-fixture",
+        "name": "playcount"
+      }
+    }
+  ]
+}

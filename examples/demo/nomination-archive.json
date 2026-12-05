@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "sourceUrl": "https://example.invalid/fixture",
+  "expectedCategories": [
+    {
+      "value": "fixture/album"
+    }
+  ],
+  "expectedNominations": [
+    "album",
+    "track-1"
+  ],
+  "snapshot": {
+    "edition": {
+      "source": "synthetic-fixture",
+      "id": "demo",
+      "fetchedAt": "2026-12-05T00:00:00Z"
+    },
+    "categories": [
+      {
+        "id": {
+          "value": "fixture/album"
+        },
+        "parent": {
+          "type": "music.discovery.Parent.Root"
+        },
+        "label": "Demo category"
+      }
+    ],
+    "nominations": [
+      {
+        "category": {
+          "value": "fixture/album"
+        },
+        "sourceUrl": "https://example.invalid/fixture",
+        "classification": {
+          "type": "music.discovery.Classification.Genre",
+          "name": "Pop"
+        },
+        "id": "album",
+        "entry": {
+          "type": "music.discovery.Entry.Album",
+          "release": {
+            "namespace": "fixture",
+            "value": "release"
+          },
+          "tracklist": [
+            {
+              "id": {
+                "namespace": "fixture",
+                "value": "1"
+              },
+              "title": "Track 1",
+              "artist": "Música 示例",
+              "album": "Demo album"
+            },
+            {
+              "id": {
+                "namespace": "fixture",
+                "value": "2"
+              },
+              "title": "Track 2",
+              "artist": "Música 示例",
+              "album": "Demo album"
+            },
+            {
+              "id": {
+                "namespace": "fixture",
+                "value": "3"
+              },
+              "title": "Track 3",
+              "artist": "Música 示例",
+              "album": "Demo album"
+            },
+            {
+              "id": {
+                "namespace": "fixture",
+                "value": "4"
+              },
+              "title": "Track 4",
+              "artist": "Música 示例",
+              "album": "Demo album"
+            },
+            {
+              "id": {
+                "namespace": "fixture",
+                "value": "5"
+              },
+              "title": "Track 5",
+              "artist": "Música 示例",
+              "album": "Demo album"
+            }
+          ]
+        }
+      },
+      {
+        "category": {
+          "value": "fixture/album"
+        },
+        "sourceUrl": "https://example.invalid/fixture",
+        "classification": {
+          "type": "music.discovery.Classification.Genre",
+          "name": "Pop"
+        },
+        "id": "track-1",
+        "entry": {
+          "type": "music.discovery.Entry.Track",
+          "recording": {
+            "id": {
+              "namespace": "fixture",
+              "value": "1"
+            },
+            "title": "Track 1",
+            "artist": "Música 示例",
+            "album": "Demo album"
+          }
+        }
+      }
+    ]
+  }
+}

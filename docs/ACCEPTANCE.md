@@ -1,6 +1,6 @@
 # Acceptance trace
 
-The first merge request is a foundation, not the complete MVP.
+This trace describes verified slices, not an MVP completion claim.
 
 | Criterion | Evidence in this slice | Still open |
 | --- | --- | --- |
@@ -11,5 +11,5 @@ The first merge request is a foundation, not the complete MVP.
 | AC-05 | Split conservation and 100/100/50; Unicode and ZIP manifest checksums. | Soundiiz import compatibility and all export UI/workflows. |
 | AC-06 | Not implemented. | Mock Spotify recovery before any live writes. |
 | AC-07 | Statechart JVM compatibility transition, dedup/split properties, exclusion precedence. | Feature machine lifecycle, stale results, cancellation/retry/replay; mutation score not measured. |
-| AC-08 | CLI runs synthetic input to ZIP, not a live provider or Spotify integration. | Grammy → Last.fm → ZIP + mock Spotify; final authorized live checks. |
+| AC-08 | CLI validates a versioned synthetic nomination archive and ranking observations, runs the engine, and produces a ZIP; partial output requires explicit opt-in. | Grammy → Last.fm → ZIP + mock Spotify; final authorized live checks. |
 | AC-09 | Fixture CLI on JVM. | Compose Desktop; Android/iOS/Web unverified. |

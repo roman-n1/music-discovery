@@ -26,3 +26,18 @@ and evidence reports. The output contains no audio. See [plan](docs/PLAN.md), [s
 The manifest declares expected category and nomination IDs independently from the rows.
 Incomplete or malformed input is rejected from use instead of looking like an empty edition.
 The example is synthetic; no Grammy data is bundled or downloaded.
+
+## Generate from local archives
+
+Run the checked-in synthetic demo or pass your own authorized local inputs:
+
+```sh
+./gradlew generateArchive
+./gradlew generateArchive -Parchive=nominations.json -Precipe=recipe.json \
+  -Pobservations=observations.json -ParchiveOutput=playlists.zip
+```
+
+The files in [examples/demo](examples/demo) show the recipe, nomination manifest and recorded
+observations. The command makes no network requests and does not authenticate these files as
+official data. Incomplete nomination manifests are rejected. Missing ranking evidence and stale
+category IDs produce a partial result; opt in to saving it with `-PallowPartial=true`.
