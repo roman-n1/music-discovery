@@ -62,6 +62,8 @@ internal data class AppendCheckpoint(
     val lastConfirmedVersion: SnapshotVersion,
     val confirmed: Int = 0,
     val pending: PendingAppend = PendingAppend.None,
+    val pause: AppendPause = AppendPause.None,
+    val refreshBudget: RefreshBudget = RefreshBudget.Available,
 ) {
     init {
         require(confirmed in 0..additions.size)
