@@ -67,5 +67,5 @@ References checked 2026-12-05:
 - ListenBrainz receives only recording IDs selected for lookup. Use a conservative application
   batch limit of 25 (not a claim about the provider maximum). A count of zero is an observation;
   two null counts mean missing evidence. Unrequested or duplicate response IDs are a protocol error.
-- These adapters are verified against HTTP fixtures, not enabled in the app or certified against
-  the live services. Confirm market/use terms and the production contact before activation.
+- The online CLI uses these adapters with a repository contact URL. CI uses HTTP fixtures and does
+  not contact live services. Desktop activation and broader market/use verification are separate.

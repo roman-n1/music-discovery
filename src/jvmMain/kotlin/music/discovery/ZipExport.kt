@@ -71,6 +71,13 @@ fun exportZip(
             artifacts.mapValues { (_, bytes) -> MessageDigest.getInstance("SHA-256").digest(bytes).toHexString() },
         )
     artifacts["manifest.json"] = recipeJson.encodeToString(manifest).encodeToByteArray()
+    writeZip(destination, artifacts)
+}
+
+internal fun writeZip(
+    destination: Path,
+    artifacts: Map<String, ByteArray>,
+) {
     atomicWrite(destination) { temporary ->
         ZipOutputStream(Files.newOutputStream(temporary)).use { zip ->
             artifacts.forEach { (name, bytes) ->
@@ -85,12 +92,19 @@ fun exportZip(
 private const val CSV_SPECIAL = ",\"\r\n"
 
 internal fun csv(playlist: Playlist): String =
+    encodePlaylistCsv(
+        playlist.tracks.map { track ->
+            val recording = track.recording
+            listOf(recording.title, recording.artist, recording.album)
+        },
+    )
+
+internal fun encodePlaylistCsv(records: List<List<String>>): String =
     buildString {
         append("title,artist,album\r\n")
-        playlist.tracks.forEach { track ->
-            val recording = track.recording
+        records.forEach { fields ->
             append(
-                listOf(recording.title, recording.artist, recording.album).joinToString(",") { value ->
+                fields.joinToString(",") { value ->
                     if (value.any { it in CSV_SPECIAL }) {
                         "\"" + value.replace("\"", "\"\"") + "\""
                     } else {

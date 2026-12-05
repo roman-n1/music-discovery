@@ -88,3 +88,12 @@ archives, checks declared payload hashes and verifies the expected playlist orde
 Test reports and successful archive files are retained as workflow artifacts. This CI uses no service
 credentials; it does not claim live-service or additional-platform coverage. Mutation testing remains
 a tracked gap in [the PIT baseline](MUTATION.md), not a lowered or advisory success threshold.
+
+### Online CLI entry point
+
+`discoverCsv` is an interactive, internet-dependent CLI entry point with one 25-record batch.
+The local CSV is parsed before any HTTP request. The user authorizes field lookup, chooses each
+recording version (or skips), reviews evidence, then explicitly approves file output. A temporary
+service outage can be retried in the same session without losing previous choices; throttle or
+invalid responses stop without writing archives. No provider accounts are required. Desktop needs
+to wire the same selection/export flow next; this does not claim credential storage or Spotify.

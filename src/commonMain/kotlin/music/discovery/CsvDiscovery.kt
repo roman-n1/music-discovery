@@ -1,5 +1,6 @@
 package music.discovery
 
+import kotlinx.serialization.Serializable
 import music.discovery.provider.CatalogQuery
 import music.discovery.provider.ListenCounts
 import music.discovery.provider.MAX_LISTENBRAINZ_BATCH
@@ -13,11 +14,13 @@ internal data class CatalogRow(
     val lookup: PublicRead<List<RecordingCandidate>>,
 )
 
+@Serializable
 internal data class ConfirmedCsvTrack(
     val source: LocalTrack,
     val recording: RecordingCandidate,
 )
 
+@Serializable
 internal data class DiscoveredTrack(
     val confirmed: ConfirmedCsvTrack,
     val evidence: ListenCounts,
