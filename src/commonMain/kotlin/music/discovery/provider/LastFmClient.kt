@@ -71,11 +71,16 @@ class LastFmClient(
         require(apiKey.isNotBlank())
     }
 
-    suspend fun observation(recording: Recording): LastFmRead =
-        when (val result = trackPayload(recording)) {
-            is LastFmPayload.Body -> decode(recording, result.text)
-            is LastFmPayload.Failed -> result.reason
+    suspend fun observation(recording: Recording): LastFmRead {
+        val canonical = recording.id.namespace == "musicbrainz"
+        val mbid = recording.id.value.lowercase()
+        if (canonical && !validLastFmMbid(mbid)) return LastFmRead.IdentityMismatch
+        val response = if (canonical) payload("track.getInfo") { parameter("mbid", mbid) } else trackPayload(recording)
+        return when (response) {
+            is LastFmPayload.Body -> decode(recording, response.text)
+            is LastFmPayload.Failed -> response.reason
         }
+    }
 
     internal suspend fun album(request: LastFmAlbumRequest): LastFmAlbumRead =
         when (
@@ -149,9 +154,11 @@ class LastFmClient(
     }
 
     private fun WireTrack.toRead(recording: Recording): LastFmRead {
-        if (!recording.title.sameIdentityText(name) || !recording.artist.sameIdentityText(artist.name)) {
-            return LastFmRead.IdentityMismatch
-        }
+        val id = recording.id
+        val titleMatches = recording.title.sameIdentityText(name)
+        val artistMatches = recording.artist.sameIdentityText(artist.name)
+        val idMatches = id.namespace != "musicbrainz" || mbid.equals(id.value, ignoreCase = true)
+        if (!titleMatches || !artistMatches || !idMatches) return LastFmRead.IdentityMismatch
         val count = playcount?.content?.toLongOrNull()?.takeIf { it >= 0 }
         return if (count == null) {
             LastFmRead.MissingPlaycount
@@ -217,6 +224,7 @@ private data class WireTrack(
     val name: String,
     val artist: WireArtist,
     @SerialName("playcount") val playcount: JsonPrimitive? = null,
+    val mbid: String = "",
 )
 
 @Serializable

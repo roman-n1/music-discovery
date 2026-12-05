@@ -80,3 +80,12 @@ proof of a live Grammy fetch or Last.fm generation.
 Room-backed retry checks distinguish a definitive POST rejection from a rejected read during
 an uncertain operation, honor a stored Retry-After across reopen, and preserve the one-refresh
 budget. The token refresh form is verified with mocks; live refresh and user approval remain untested.
+
+The award-generation engine also runs with the verified Last.fm album-evidence adapter in a
+mocked case. An incorrect track order is stopped before any count call; a matching title with
+another recording ID is not accepted, and positive evidence carries the source attribution.
+
+The Desktop recipe flow enters online consent before starting Last.fm, separates partial ZIP
+approval, and uses a new-file export. A worker test drops one screen waiter and attaches another
+without duplicating network work; a Room journal test restores approved inputs without queries
+until explicit resume. No live provider credentials were used.

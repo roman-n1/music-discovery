@@ -35,6 +35,8 @@ internal enum class LastFmStatus {
 
 internal enum class KeyStorage { MacKeychain, SessionOnly }
 
+internal enum class LastFmKeyState { Missing, Locked, Unavailable }
+
 internal fun interface LastFmActions {
     val storage: KeyStorage get() = KeyStorage.SessionOnly
 
@@ -88,6 +90,19 @@ internal class LastFmConnections(
             }
         }
 
+    suspend fun <T> useActiveKey(
+        failure: (LastFmKeyState) -> T,
+        work: suspend (CredentialMaterial) -> T,
+    ): T =
+        commands.withLock {
+            when (val active = activeKey()) {
+                is VaultRead.Found -> active.secret.use { work(it) }
+                VaultRead.Missing -> failure(LastFmKeyState.Missing)
+                VaultRead.Locked -> failure(LastFmKeyState.Locked)
+                VaultRead.Unavailable -> failure(LastFmKeyState.Unavailable)
+            }
+        }
+
     override fun close() = session.close()
 
     private suspend fun inspect(): LastFmStatus =
@@ -97,13 +112,15 @@ internal class LastFmConnections(
             else -> fromVault().status()
         }
 
-    private suspend fun validate(): LastFmStatus {
-        val cached = session.access()
-        val active = if (cached == VaultRead.Missing) fromVault() else cached
-        return when (active) {
+    private suspend fun validate(): LastFmStatus =
+        when (val active = activeKey()) {
             is VaultRead.Found -> active.secret.use { test.validate(it) }
             else -> active.status()
         }
+
+    private suspend fun activeKey(): VaultRead {
+        val cached = session.access()
+        return if (cached == VaultRead.Missing) fromVault() else cached
     }
 
     private suspend fun remember(material: CredentialMaterial): LastFmStatus {

@@ -250,3 +250,29 @@ A successful token refresh can be recorded once, and a subsequent authentication
 requires reauthorization. The PKCE token client is tested with a mock refresh response, including
 the case where the provider does not issue a replacement refresh token. No retries are scheduled
 or issued automatically without a worker step and no actual account is involved.
+
+### Last.fm evidence for award generation
+
+The online album evidence adapter requires source-supplied album credit, a MusicBrainz release ID
+and track recording IDs. It verifies the returned edition and the complete ordered title/artist
+tracklist before requesting counts. Individual lookups use recording IDs and check the returned
+ID as well as title/artist. Wrong IDs, partial evidence, throttling and missing keys produce
+reviewable unresolved decisions rather than a fabricated ranking. Successful observations carry
+the provider catalog link. Existing synthetic fixture generation keeps its explicit fixture path.
+
+A mocked cohort exercises the generation engine with five nominated album tracks and a separate
+nomination. The published order is 2, 5, 3, then separately nominated 1. No real Last.fm request,
+official nominee match or provider-data persistence has been verified.
+
+### Desktop online award generation and preview
+
+From an authorized local nomination archive and reviewed recipe, the user separately approves
+an online Last.fm lookup. The app-owned worker survives leaving the recipe screen and can be
+cancelled. Room v4 records the user-supplied input and recipe only: no credentials or provider
+counts are stored. A saved input can be used after restart only after a new approval; it is
+not a persisted online result. The UI shows actual playlist/evidence and unresolved decisions.
+A partial result requires its own explicit save action; a run without verified online
+observations cannot save a ZIP. A new-name export cannot overwrite an existing file.
+
+These tests use approved synthetic archive fixtures and mocked Last.fm data. Actual source
+authorization, a real provider account, cross-provider options and live data use remain separate.

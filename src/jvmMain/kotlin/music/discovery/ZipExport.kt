@@ -33,6 +33,12 @@ private data class Manifest(
 fun exportZip(
     plan: PlaylistPlan,
     destination: Path,
+) = exportZip(plan, destination, OutputCollision.Replace)
+
+internal fun exportZip(
+    plan: PlaylistPlan,
+    destination: Path,
+    collision: OutputCollision,
 ) {
     val artifacts = linkedMapOf<String, ByteArray>()
     plan.playlists.forEachIndexed { index, playlist ->
@@ -72,7 +78,7 @@ fun exportZip(
             artifacts.mapValues { (_, bytes) -> MessageDigest.getInstance("SHA-256").digest(bytes).toHexString() },
         )
     artifacts["manifest.json"] = recipeJson.encodeToString(manifest).encodeToByteArray()
-    writeZip(destination, artifacts)
+    writeZip(destination, artifacts, collision)
 }
 
 internal fun writeZip(

@@ -46,4 +46,18 @@ internal object LibraryMigrations {
                 )
             }
         }
+
+    val from3To4 =
+        object : Migration(3, 4) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `award_run_input` (
+                      `id` INTEGER NOT NULL PRIMARY KEY,
+                      `payload` TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
 }

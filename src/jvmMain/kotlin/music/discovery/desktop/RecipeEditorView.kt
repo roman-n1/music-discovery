@@ -15,6 +15,12 @@ internal sealed interface RecipeEditorView {
         val buttons: List<RecipeControl> = emptyList(),
     ) : RecipeEditorView
 
+    data class Overview(
+        val detail: String,
+        val lines: List<String>,
+        val buttons: List<RecipeControl>,
+    ) : RecipeEditorView
+
     data class Draft(
         val detail: String,
         val title: String,
@@ -39,32 +45,43 @@ internal data class RecipeRowView(
 private val open = RecipeControl(desktopText("recipeChoose"), EditorAction.Open)
 private val save = RecipeControl(desktopText("recipeSave"), EditorAction.Save)
 
-internal fun EditorPhase.toRecipeView(): RecipeEditorView =
+internal fun EditorPhase.toRecipeView(online: RecipeOnline): RecipeEditorView =
     when (this) {
-        is EditorPhase.Running -> RecipeEditorView.Message(desktopText("recipeWorking"))
-        is EditorPhase.Ready -> content.toView()
+        is EditorPhase.Consent -> awardConsentView(request)
+        is EditorPhase.Running -> inProgressView(work)
+        is EditorPhase.Ready -> content.toView(online)
     }
 
-private fun EditorContent.toView(): RecipeEditorView =
+private fun EditorContent.toView(online: RecipeOnline): RecipeEditorView =
     when (this) {
-        EditorContent.Empty -> {
-            RecipeEditorView.Message(desktopText("recipeIntro"), listOf(open))
-        }
-
-        is EditorContent.Draft -> {
-            value.view(notice.message())
-        }
-
-        is EditorContent.Failed -> {
-            val message = problem.message()
-            when (val current = previous) {
-                is EditorContent.Draft -> current.value.view(message)
-                else -> RecipeEditorView.Message(message, listOf(open))
-            }
-        }
+        EditorContent.Empty -> RecipeEditorView.Message(desktopText("recipeIntro"), archiveButtons(online))
+        is EditorContent.Draft -> value.view(notice.message(), online)
+        is EditorContent.AwardPreview -> awardPreviewView(this)
+        is EditorContent.AwardMessage -> noticeView(awardNoticeText(notice), previous, online)
+        is EditorContent.Failed -> noticeView(problem.message(), previous, online)
     }
 
-private fun RecipeDraft.view(detail: String): RecipeEditorView.Draft {
+private fun noticeView(
+    message: String,
+    previous: EditorContent,
+    online: RecipeOnline,
+): RecipeEditorView =
+    when (previous) {
+        is EditorContent.Draft -> previous.value.view(message, online)
+        else -> RecipeEditorView.Message(message, archiveButtons(online))
+    }
+
+private fun archiveButtons(online: RecipeOnline): List<RecipeControl> =
+    if (online is RecipeOnline.Available) {
+        listOf(open, RecipeControl(desktopText("awardResume"), AwardAction.Resume))
+    } else {
+        listOf(open)
+    }
+
+private fun RecipeDraft.view(
+    detail: String,
+    online: RecipeOnline,
+): RecipeEditorView.Draft {
     val selection = selection
     val stale = selection.stale
     val counts = desktopText("recipeSelectionCount", selection.selected.size, archive.snapshot.categories.size)
@@ -76,14 +93,20 @@ private fun RecipeDraft.view(detail: String): RecipeEditorView.Draft {
         }
     val source = desktopText("recipeSource", archive.snapshot.edition.id, archive.sourceUrl)
     val hints = listOf(source, counts) + warnings
-    val buttons = controls(stale.isNotEmpty())
+    val buttons = controls(stale.isNotEmpty(), online)
     val rows = selection.rows.map { it.toView() }
     return RecipeEditorView.Draft(detail, title, hints, buttons, rows)
 }
 
-private fun RecipeDraft.controls(hasMissing: Boolean): List<RecipeControl> =
+private fun RecipeDraft.controls(
+    hasMissing: Boolean,
+    online: RecipeOnline,
+): List<RecipeControl> =
     buildList {
-        add(open)
+        addAll(archiveButtons(online))
+        if (online is RecipeOnline.Available && canSave()) {
+            add(RecipeControl(desktopText("awardPrepare"), AwardAction.Prepare))
+        }
         if (hasMissing) add(RecipeControl(desktopText("recipeDropMissing"), RecipeEdit.DropMissing))
         if (canSave()) add(save)
         if (recipe.topN > 1) {
