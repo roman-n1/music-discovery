@@ -4,7 +4,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import music.discovery.provider.spotify.AppendGuard
-import music.discovery.provider.spotify.AppendStep
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
@@ -20,13 +19,17 @@ import java.util.concurrent.ConcurrentHashMap
 internal class FileAppendGuard(
     private val database: Path,
 ) : AppendGuard {
-    override suspend fun exclusively(work: suspend () -> AppendStep): AppendStep =
+    override suspend fun <T> exclusively(
+        unavailable: T,
+        busy: T,
+        work: suspend () -> T,
+    ): T =
         withContext(Dispatchers.IO) {
-            val key = canonicalLockPath(database) ?: return@withContext AppendStep.LockUnavailable
+            val key = canonicalLockPath(database) ?: return@withContext unavailable
             val mutex = localLocks.computeIfAbsent(key) { Mutex() }
-            if (!mutex.tryLock()) return@withContext AppendStep.LockedByAnotherWorker
+            if (!mutex.tryLock()) return@withContext busy
             try {
-                underFileLock(key, work)
+                underFileLock(key, unavailable, busy, work)
             } finally {
                 mutex.unlock()
             }
@@ -35,15 +38,17 @@ internal class FileAppendGuard(
 
 private val localLocks = ConcurrentHashMap<Path, Mutex>()
 
-private suspend fun underFileLock(
+private suspend fun <T> underFileLock(
     path: Path,
-    work: suspend () -> AppendStep,
-): AppendStep {
-    val file = openLock(path) ?: return AppendStep.LockUnavailable
+    unavailable: T,
+    busy: T,
+    work: suspend () -> T,
+): T {
+    val file = openLock(path) ?: return unavailable
     return file.use {
         when (val result = file.acquire()) {
-            FileLockResult.Busy -> AppendStep.LockedByAnotherWorker
-            FileLockResult.Unavailable -> AppendStep.LockUnavailable
+            FileLockResult.Busy -> busy
+            FileLockResult.Unavailable -> unavailable
             is FileLockResult.Held -> result.lock.use { work() }
         }
     }

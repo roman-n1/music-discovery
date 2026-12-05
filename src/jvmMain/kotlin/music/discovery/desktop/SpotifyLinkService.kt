@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import music.discovery.credential.CredentialMaterial
 import music.discovery.credential.CredentialRef
 import music.discovery.credential.CredentialStore
 import music.discovery.credential.OptionalProvider
@@ -19,8 +20,6 @@ import java.util.UUID
 
 internal enum class SpotifyRetention { Remembered, Session }
 
-private typealias GrantWork = suspend (SpotifyGrant, SpotifyRetention) -> SpotifyLinkStatus
-
 internal class SpotifyLinkService(
     private val path: Path,
     private val vault: CredentialStore,
@@ -29,6 +28,7 @@ internal class SpotifyLinkService(
     override val storage: KeyStorage,
     private val now: () -> Long = { Instant.now().toEpochMilli() },
 ) : SpotifyActions,
+    SpotifyAppendAccess,
     AutoCloseable {
     private val mutex = Mutex()
     private val session = LocalSecretSession()
@@ -36,21 +36,42 @@ internal class SpotifyLinkService(
     override suspend fun perform(operation: SpotifyLinkOperation): SpotifyLinkStatus =
         mutex.withLock {
             when (operation) {
-                SpotifyLinkOperation.Inspect -> inspect()
-                SpotifyLinkOperation.Remember -> remember()
-                SpotifyLinkOperation.Session -> connect(SpotifyRetention.Session)
-                SpotifyLinkOperation.Test -> test()
-                SpotifyLinkOperation.Disconnect -> disconnect()
+                SpotifyLinkOperation.Inspect -> {
+                    inspect()
+                }
+
+                SpotifyLinkOperation.Remember -> {
+                    when (storage) {
+                        KeyStorage.MacKeychain -> connect(SpotifyRetention.Remembered)
+                        KeyStorage.SessionOnly -> SpotifyLinkStatus.Unavailable
+                    }
+                }
+
+                SpotifyLinkOperation.Session -> {
+                    connect(SpotifyRetention.Session)
+                }
+
+                SpotifyLinkOperation.Test -> {
+                    test()
+                }
+
+                SpotifyLinkOperation.Disconnect -> {
+                    disconnect()
+                }
+            }
+        }
+
+    override suspend fun <T> useToken(
+        unavailable: T,
+        operation: suspend (CredentialMaterial) -> T,
+    ): T =
+        mutex.withLock {
+            withGrant({ unavailable }) { grant, _ ->
+                if (now() < grant.expiresAt) operation(grant.tokens.access) else unavailable
             }
         }
 
     override fun close() = session.close()
-
-    private suspend fun remember(): SpotifyLinkStatus =
-        when (storage) {
-            KeyStorage.MacKeychain -> connect(SpotifyRetention.Remembered)
-            KeyStorage.SessionOnly -> SpotifyLinkStatus.Unavailable
-        }
 
     private suspend fun connect(retention: SpotifyRetention): SpotifyLinkStatus =
         when (val chosen = prompt.choose()) {
@@ -70,10 +91,10 @@ internal class SpotifyLinkService(
             }
         }
 
-    private suspend fun inspect(): SpotifyLinkStatus = withGrant { _, retention -> retention.status() }
+    private suspend fun inspect(): SpotifyLinkStatus = withGrant({ it }) { _, retention -> retention.status() }
 
     private suspend fun test(): SpotifyLinkStatus =
-        withGrant { grant, retention ->
+        withGrant({ it }) { grant, retention ->
             if (now() >= grant.expiresAt) {
                 refreshAndVerify(grant, retention)
             } else {
@@ -117,7 +138,10 @@ internal class SpotifyLinkService(
             }
         }
 
-    private suspend fun withGrant(work: GrantWork): SpotifyLinkStatus {
+    private suspend fun <T> withGrant(
+        failure: (SpotifyLinkStatus) -> T,
+        work: suspend (SpotifyGrant, SpotifyRetention) -> T,
+    ): T {
         val local = session.access()
         val retention = if (local is VaultRead.Found) SpotifyRetention.Session else SpotifyRetention.Remembered
         val available =
@@ -128,20 +152,20 @@ internal class SpotifyLinkService(
             }
         return when (available) {
             VaultRead.Missing -> {
-                SpotifyLinkStatus.Missing
+                failure(SpotifyLinkStatus.Missing)
             }
 
             VaultRead.Locked -> {
-                SpotifyLinkStatus.Locked
+                failure(SpotifyLinkStatus.Locked)
             }
 
             VaultRead.Unavailable -> {
-                SpotifyLinkStatus.Unavailable
+                failure(SpotifyLinkStatus.Unavailable)
             }
 
             is VaultRead.Found -> {
                 available.secret.use {
-                    val grant = it.decodeSpotifyGrant() ?: return@use SpotifyLinkStatus.InvalidLocalData
+                    val grant = it.decodeSpotifyGrant() ?: return@use failure(SpotifyLinkStatus.InvalidLocalData)
                     grant.use { decoded -> work(decoded, retention) }
                 }
             }

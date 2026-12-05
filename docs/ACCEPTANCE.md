@@ -93,3 +93,9 @@ until explicit resume. No live provider credentials were used.
 Desktop Spotify connection tests use synthetic grants and a fake vault with real Room. Reopening
 does not call the provider, an explicit test uses one refresh if expired, and session-only
 does not survive a service restart. Local disconnect is distinct from remote revocation.
+
+The Desktop Spotify append route verifies separately entered track URIs and an existing private
+playlist without writing anything during preview. The screen test dispatches approval before
+preview (nothing happens), then approves the exact reviewed proposal. A Room-backed test preserves
+existing duplicate tracks and refuses a second job with the same account and playlist. Actual
+Spotify authorization, provider-side writes, automatic matching and creation remain unverified.

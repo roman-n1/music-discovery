@@ -289,3 +289,20 @@ prove playlist-write access and does not create or modify a playlist.
 The connection action is tested with fake authorization/profile/refresh and real Room metadata.
 PKCE loopback, token exchange and native Keychain are separate mocked or isolated tests.
 Actual Spotify developer app configuration and account permissions remain user-side gates.
+
+### Approve a private Spotify append
+
+A reviewed ordered list of Spotify track URIs can be projected against a complete private
+playlist read. Invalid input rows block the preview. Duplicate proposal rows and already-present
+tracks are counted separately; the approved additions preserve order and never remove existing
+items. Public or unknown playlist visibility is rejected in the private-only transport. Before
+the explicit approved action no append job exists. Once approved, resume uses the same durable
+checkpoint and exact verified read-back rather than creating a duplicate job.
+
+A separate Desktop confirmation shows the exact destination and ordered additions; the active
+Spotify account is rechecked when approving or resuming. The API's `public` field is a profile
+visibility check, not an access-control guarantee. Set playlist privacy in Spotify itself before
+using this route. The app requests private read/write scopes only and never changes visibility.
+See [Spotify's playlist documentation](https://developer.spotify.com/documentation/web-api/concepts/playlists).
+The current flow accepts confirmed track URIs and one durable append record per account and
+playlist. Catalog matching, playlist creation and an authorized live test remain separate.

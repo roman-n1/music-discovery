@@ -9,6 +9,7 @@ private const val MAX_READ_PAGES = 250
 internal class SpotifyHttpTransport(
     engine: HttpClientEngine,
     token: CredentialMaterial,
+    private val privateOnly: Boolean = false,
 ) : AppendTransport,
     AutoCloseable {
     private val wire = SpotifyWireClient(engine, token)
@@ -51,12 +52,12 @@ internal class SpotifyHttpTransport(
     override fun close() = wire.close()
 
     private suspend fun readPlaylist(target: PlaylistTarget): PlaylistRead {
-        val first = wire.playlist(target.playlist)
+        val first = readMetadata(target.playlist)
         val before = first.decode<SpotifyPlaylistWire>() ?: return first.failure()
-        return if (before.id == target.playlist && before.version.isNotBlank()) {
-            readPages(target, before.version)
-        } else {
-            PlaylistRead.Incomplete
+        return when {
+            before.id != target.playlist || before.version.isBlank() -> PlaylistRead.Incomplete
+            privateOnly && before.publicPlaylist != false -> PlaylistRead.Blocked(SpotifyProblem.Forbidden)
+            else -> readPages(target, before.version)
         }
     }
 
@@ -83,14 +84,45 @@ internal class SpotifyHttpTransport(
         before: String,
         pages: List<PlaylistPage>,
     ): PlaylistRead {
-        val last = wire.playlist(target.playlist)
+        val last = readMetadata(target.playlist)
         val after = last.decode<SpotifyPlaylistWire>() ?: return last.failure()
-        return if (after.id == target.playlist) {
-            verifyPlaylistRead(target, before, after.version, pages)
-        } else {
-            PlaylistRead.Incomplete
+        return when {
+            after.id != target.playlist -> PlaylistRead.Incomplete
+            privateOnly && after.publicPlaylist != false -> PlaylistRead.Blocked(SpotifyProblem.Forbidden)
+            else -> verifyPlaylistRead(target, before, after.version, pages)
         }
     }
+
+    suspend fun currentAccount(): SpotifyAccountRead =
+        when (val reply = wire.account()) {
+            is SpotifyReply.Body -> {
+                val stable = reply.decode<SpotifyProfileWire>()?.accountId.orEmpty()
+                if (stable.isBlank()) SpotifyAccountRead.Invalid else SpotifyAccountRead.Found(stable)
+            }
+
+            is SpotifyReply.Denied -> {
+                SpotifyAccountRead.Blocked(reply.reason)
+            }
+
+            SpotifyReply.Failed -> {
+                SpotifyAccountRead.Blocked(SpotifyProblem.Unavailable)
+            }
+        }
+
+    private suspend fun readMetadata(playlist: String): SpotifyReply =
+        if (privateOnly) wire.playlistPrivacy(playlist) else wire.playlist(playlist)
+}
+
+internal sealed interface SpotifyAccountRead {
+    data class Found(
+        val accountId: String,
+    ) : SpotifyAccountRead
+
+    data class Blocked(
+        val reason: SpotifyProblem,
+    ) : SpotifyAccountRead
+
+    data object Invalid : SpotifyAccountRead
 }
 
 private inline fun <reified T> SpotifyReply.decode(): T? = (this as? SpotifyReply.Body)?.value?.decodeSpotify()
