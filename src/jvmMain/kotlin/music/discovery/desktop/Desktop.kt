@@ -31,11 +31,15 @@ import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
+import com.sun.jna.Platform
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.java.Java
 import kotlinx.serialization.Serializable
 import music.discovery.USER_AGENT
+import music.discovery.credential.MacKeychain
 import music.discovery.provider.MetaBrainzClient
 import music.discovery.provider.OpenDiscovery
+import java.awt.Component
 import java.time.Instant
 
 fun main() =
@@ -44,6 +48,7 @@ fun main() =
             val lifecycle = remember { LifecycleRegistry() }
             val engine = remember { Java.create() }
             val discovery = remember { MetaBrainzClient(engine, USER_AGENT) }
+            val lastFm = remember { desktopLastFm(window, engine) }
             val root =
                 remember {
                     DesktopRoot(
@@ -51,12 +56,14 @@ fun main() =
                         DesktopDiscoveryFiles(window),
                         discovery,
                         DesktopDraftStore(desktopDatabasePath()),
+                        lastFm,
                     )
                 }
             DisposableEffect(root) {
                 lifecycle.resume()
                 onDispose {
                     lifecycle.destroy()
+                    lastFm.close()
                     discovery.close()
                     engine.close()
                 }
@@ -64,6 +71,20 @@ fun main() =
             MaterialTheme { desktopContent(root) }
         }
     }
+
+private fun desktopLastFm(
+    window: Component,
+    engine: HttpClientEngine,
+): LastFmConnections {
+    val storage = if (Platform.isMac()) KeyStorage.MacKeychain else KeyStorage.SessionOnly
+    return LastFmConnections(
+        desktopDatabasePath(),
+        MacKeychain(),
+        LastFmKeyDialog(window),
+        LastFmCredentialProbe(engine),
+        storage,
+    )
+}
 
 @Serializable
 internal enum class Route { Discovery, Integrations }
@@ -73,7 +94,9 @@ internal sealed interface DesktopChild {
         val component: DiscoveryComponent,
     ) : DesktopChild
 
-    data object Integrations : DesktopChild
+    data class Integrations(
+        val component: LastFmComponent,
+    ) : DesktopChild
 }
 
 internal class DesktopRoot(
@@ -81,6 +104,7 @@ internal class DesktopRoot(
     files: DiscoveryFiles,
     discovery: OpenDiscovery,
     drafts: DraftStore,
+    lastFm: LastFmActions,
     now: () -> Instant = Instant::now,
 ) {
     private val navigation = StackNavigation<Route>()
@@ -98,7 +122,7 @@ internal class DesktopRoot(
                 }
 
                 Route.Integrations -> {
-                    DesktopChild.Integrations
+                    DesktopChild.Integrations(LastFmComponent(childContext, lastFm))
                 }
             }
         }
@@ -142,9 +166,9 @@ private fun desktopContent(root: DesktopRoot) {
                 discoveryContent(child.component)
             }
 
-            DesktopChild.Integrations -> {
+            is DesktopChild.Integrations -> {
                 OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("backToDiscovery")) }
-                Text(desktopText("integrationStatus"))
+                lastFmContent(child.component)
             }
         }
     }
