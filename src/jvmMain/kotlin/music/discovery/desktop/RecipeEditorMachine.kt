@@ -5,6 +5,7 @@ import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.ScreenStateBuilder
 import actron.statechart.machine.screenMachine
+import music.discovery.Playlist
 import music.discovery.PlaylistPlan
 import java.util.UUID
 
@@ -22,6 +23,7 @@ internal sealed interface EditorContent {
         val plan: PlaylistPlan,
         val previous: EditorContent,
         val export: FileOutcome = FileOutcome.NoSelection,
+        val spotifyDraftTitle: String? = null,
     ) : EditorContent
 
     data class AwardMessage(
@@ -43,6 +45,10 @@ internal sealed interface RecipeWork {
     ) : RecipeWork
 
     data object CancelAward : RecipeWork
+
+    data class StageSpotify(
+        val playlist: Playlist,
+    ) : RecipeWork
 
     data class SaveZip(
         val review: EditorContent.AwardPreview,
@@ -70,6 +76,10 @@ internal sealed interface EditorPhase {
     ) : EditorPhase
 }
 
+internal data class StageAwardGroup(
+    val index: Int,
+) : Action
+
 internal sealed interface EditorAction : Action {
     data object Open : EditorAction
 
@@ -85,6 +95,7 @@ internal fun recipeEditorMachine(
     file: RecipeArchiveFile,
     library: RecipeLibrary,
     online: RecipeOnline = RecipeOnline.Disabled,
+    draftShelf: SpotifyAwardDraftShelf? = null,
 ) = screenMachine<EditorPhase, Action, Nothing>(
     id = DefinitionId("desktop-award-recipes"),
     version = DefinitionVersion("1"),
@@ -92,6 +103,7 @@ internal fun recipeEditorMachine(
 ) {
     state<EditorPhase.Ready> {
         awardActions(online)
+        spotifyDraftActions(draftShelf)
         on<EditorAction.Open> {
             target { EditorPhase.Running(RecipeWork.Open, (state as EditorPhase.Ready).content.activeContent()) }
         }
@@ -128,6 +140,7 @@ internal fun recipeEditorMachine(
                 when (val work = current.work) {
                     RecipeWork.Open -> openArchive(file, library, current.previous)
                     is RecipeWork.Save -> persistRecipe(library, work.draft)
+                    is RecipeWork.StageSpotify -> stageSpotify(draftShelf, work.playlist, current.previous)
                     else -> online.runAward(work, current.previous)
                 }
             dispatch(EditorAction.Completed(current.id, result))

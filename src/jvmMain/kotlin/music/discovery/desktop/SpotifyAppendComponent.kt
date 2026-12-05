@@ -8,6 +8,8 @@ import actron.statechart.machine.screenMachine
 import com.arkivanov.decompose.ComponentContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import music.discovery.provider.spotify.AppendInput
 import music.discovery.provider.spotify.AppendInputResult
 import music.discovery.provider.spotify.AppendPreview
@@ -132,7 +134,10 @@ internal class SpotifyAppendComponent(
     context: ComponentContext,
     actions: SpotifyAppendActions,
     writes: CoroutineScope,
+    draftShelf: SpotifyAwardDraftShelf? = null,
 ) {
+    val draft: StateFlow<SpotifyAwardDraft?> = draftShelf?.state ?: MutableStateFlow(null)
+
     private val store =
         context.retainedMachine(
             key = "desktop-spotify-append",

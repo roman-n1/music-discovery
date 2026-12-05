@@ -5,11 +5,11 @@ supersedes its offline product assumptions. Do not conflate fixture support with
 
 | Stage | Status | Deliverable and exit check |
 | --- | --- | --- |
-| M0 | In progress | Confirm pinned toolchain and Actron API, document provider decisions, baseline verification and blockers. |
-| M1 | In progress | Common ranking, identity, grouping and recipe contracts; synthetic fixture → JVM CLI → auditable ZIP; tests. |
-| M2 | In progress | Permission-reviewed Grammy snapshots and versioned parser; Last.fm contract/caching/rate limiting; live verification separately. |
-| M3 | In progress | Desktop Compose + Decompose ChildStack + Actron retained screen machines; Room KMP recipes, job checkpoints and migration tests. |
-| M4 | In progress | Verified Spotify scopes and endpoints, mock export with reconcile/restart, explicit authorized account smoke. |
+| M0 | Verified locally and in CI | Pinned JDK/Gradle and Actron, architecture and provider gates documented. |
+| M1 | Verified on fixtures | Common ranking, recipe and identity contracts; synthetic CLI to auditable ZIP; no-key online path. |
+| M2 | Source and live access gates | Authorized archive import, exact Last.fm edition and track identity, caching/rate limits under mocked coverage. |
+| M3 | Verified on Desktop and in CI | Compose/Actron/Decompose, localized review and export, Room migrations and isolated macOS Keychain test. |
+| M4 | Live account gate | Spotify PKCE, reviewed catalog match and explicit create/append/recovery verified on fixtures; no live write. |
 | M5 | Out of MVP | Android/iOS compile and smoke, Web storage decision, additional providers. |
 
 ## Initial decisions
@@ -21,20 +21,20 @@ Read [architecture and engineering rules](ARCHITECTURE.md) before choosing a bou
 - Screen owner retains `screenMachine` stores through `ComponentContext.retainedMachine`; Compose collects snapshots via `collectAsUiState`; durable workers use independently persisted checkpoints. Credential storage never enters recipes or snapshots.
 - No private reference implementation was supplied or accessed. Fixtures are synthetic and never described as official nominees.
 
-## Evidence and blockers
+## Initial baseline and evidence
 
 - See [acceptance trace](ACCEPTANCE.md). Verified with Gradle 9.8.2 + JDK 21: `ktlintCheck detekt jvmTest fixtureCli`; 8 tests passed, including the published Actron JVM transition; fixture produced 1 playlist with 4 entries.
 - Read both supplied source files in full. Inspected Actron beta.3 source, README, integration guide, absence policy, platform matrix, Decompose integration, and agent skills.
 - Public Maven Central served the pinned StateChart POM. No account-dependent data verified. See [providers](PROVIDERS.md).
-- Mutation tooling and scope qualification remain open; no mutation score was measured. Hosted CI, Desktop GUI, later targets and live providers remain unverified.
+- See the later evidence below and [mutation feasibility](MUTATION.md). Live providers and mobile/Web targets are not established by hosted JVM/desktop checks.
 
 ### M2 checkpoint
 
 - Versioned local archive import and manifest reconciliation are usable via the JVM CLI. A manifest mismatch prevents use, and a complete import retains unresolved entries. Source permission for automated Grammy fetching remains unverified.
-- Ktor MockEngine covers the Last.fm read contract without keys. Keep it disconnected from the production UI until the source/identity/cache/retry policy and live verification gates pass.
+- Ktor MockEngine covers the Last.fm read contract without keys. The later opt-in Desktop adapter uses explicit consent and strict identity checks. A live account verification remains separate.
 
 
-### Offline archive generation
+### Development fixture archive generation
 
 - One JVM entry point consumes the same versioned recipe, nomination snapshot and popularity evidence files that later hosts can use. ZIP output stays behind explicit user action; incomplete manifests cannot be exported and incomplete plans need a separate opt-in.
 - End-to-end CI runs `generateArchive` against the synthetic demo. The supplied evidence is not a live Last.fm response and the fixture does not certify the official Grammy nomination set.
@@ -341,3 +341,13 @@ recording ID. Pressing this lookup sends only the selected ID to MusicBrainz (no
 response must have the same ID; multiple ISRC values remain separate choices, and no matches are
 fabricated. An explicit choice sends just that code to Spotify. The MusicBrainz adapter shares the
 normal application request limiter and follows the [MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_API).
+
+### Pass a reviewed award group to Spotify
+
+On the Desktop award results screen, the user can stage one generated playlist for matching.
+The shared draft holds the ordered recording references in memory and does not call providers.
+In Integrations the user looks up MusicBrainz recording codes separately, reviews an exact
+Spotify candidate and explicitly keeps the verified URI. A versioned reference rejects a
+result if the staged group was replaced. The append screen can load the verified tracks in
+their original order or explicitly use only the verified subset, with the number left out.
+This only fills the append preview; the target is checked and written in separate actions.

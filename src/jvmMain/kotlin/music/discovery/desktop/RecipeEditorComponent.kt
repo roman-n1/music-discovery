@@ -23,17 +23,18 @@ internal class RecipeEditorComponent(
     file: RecipeArchiveFile,
     library: RecipeLibrary,
     private val online: RecipeOnline,
+    private val draftShelf: SpotifyAwardDraftShelf? = null,
 ) {
     private val store =
         context.retainedMachine(
             key = "desktop-award-recipes",
-            machine = recipeEditorMachine(file, library, online),
+            machine = recipeEditorMachine(file, library, online, draftShelf),
             initial = EditorPhase.Ready(),
         )
 
     val state = store.state
 
-    fun view(phase: EditorPhase): RecipeEditorView = phase.toRecipeView(online)
+    fun view(phase: EditorPhase): RecipeEditorView = phase.toRecipeView(online, draftShelf != null)
 
     fun dispatch(action: Action) {
         store.dispatch(action)

@@ -116,3 +116,9 @@ A mocked MusicBrainz lookup checks the reviewed recording UUID and request field
 different response UUID and invalid codes, and preserves distinct exact codes. The Desktop
 screen test proves that lookup does not contact Spotify until the user deliberately chooses one
 code found for that recording; an injected choice from another recording is ignored.
+
+A reviewed Desktop award group may be staged locally for Spotify matching. The screen tests
+confirm that staging sends no provider request, reading MusicBrainz does not query Spotify, and
+the verified URI is not kept until an explicit action. A draft test proves exact player URI
+order even when tracks are verified out of order, and refuses a stale result after replacement.
+Loading the verified subset only fills the append form; it never submits a playlist write.

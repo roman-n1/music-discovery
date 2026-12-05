@@ -8,6 +8,8 @@ import actron.statechart.machine.ScreenMachineBuilder
 import actron.statechart.machine.screenMachine
 import com.arkivanov.decompose.ComponentContext
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import music.discovery.provider.PublicRead
 import music.discovery.provider.RecordingCodeLookup
 import music.discovery.provider.RecordingCodes
@@ -67,10 +69,12 @@ internal sealed interface SpotifyCatalogPage {
 
     data class ReadingRecording(
         val mbid: RecordingMbid,
+        val draft: DraftTrackRef? = null,
     ) : SpotifyCatalogPage
 
     data class CodeReview(
         val result: PublicRead<RecordingCodes>,
+        val draft: DraftTrackRef?,
     ) : SpotifyCatalogPage {
         val codes: List<ExactIsrc>
             get() = (result as? PublicRead.Available)?.value?.codes.orEmpty()
@@ -79,6 +83,7 @@ internal sealed interface SpotifyCatalogPage {
     data class Looking(
         val isrc: ExactIsrc,
         val offset: Int,
+        val draft: DraftTrackRef? = null,
     ) : SpotifyCatalogPage
 
     data class Review(
@@ -107,6 +112,17 @@ internal sealed interface SpotifyCatalogPage {
     data class Result(
         val review: Review,
         val result: SpotifyCatalogSelection,
+        val stored: Boolean? = null,
+    ) : SpotifyCatalogPage {
+        val draft: DraftTrackRef? get() = review.request.draft
+        val verified: SpotifyCatalogSelection.Confirmed?
+            get() = result as? SpotifyCatalogSelection.Confirmed
+    }
+
+    data class Keeping(
+        val previous: Result,
+        val draft: DraftTrackRef,
+        val verified: SpotifyCatalogSelection.Confirmed,
     ) : SpotifyCatalogPage
 }
 
@@ -132,6 +148,17 @@ internal data class PickSpotifyCandidate(
     val selected: SpotifyTrackUri,
 ) : Action
 
+internal data class LookupDraftRecording(
+    val ref: DraftTrackRef,
+    val mbid: RecordingMbid,
+) : Action
+
+internal data object KeepDraftRecording : Action
+
+private data class DraftRecordingKept(
+    val stored: Boolean,
+) : Action
+
 internal data object ClearSpotifyCatalog : Action
 
 internal data object MoreSpotifyCandidates : Action
@@ -149,12 +176,14 @@ private data class CatalogConfirmed(
 internal fun spotifyCatalogMachine(
     actions: SpotifyCatalogActions,
     metadata: RecordingCodeLookup,
+    drafts: SpotifyAwardDraftShelf? = null,
 ) = screenMachine<SpotifyCatalogPage, Action, Nothing>(
     id = DefinitionId("desktop-spotify-exact-catalog"),
     version = DefinitionVersion("1"),
     initial = SpotifyCatalogPage.Entry(),
 ) {
-    inputStates(metadata)
+    inputStates(metadata, drafts)
+    verifiedStates(drafts)
     state<SpotifyCatalogPage.Looking> {
         onEnter {
             val job = state as SpotifyCatalogPage.Looking
@@ -187,15 +216,14 @@ internal fun spotifyCatalogMachine(
             target { SpotifyCatalogPage.Result((state as SpotifyCatalogPage.Confirming).review, it.result) }
         }
     }
-    state<SpotifyCatalogPage.Result> {
-        on<BackToSpotifyCandidates> { target { (state as SpotifyCatalogPage.Result).review } }
-        on<ClearSpotifyCatalog> { target { SpotifyCatalogPage.Entry() } }
-    }
 }
 
 private typealias CatalogGraph = ScreenMachineBuilder<SpotifyCatalogPage, Action, Nothing>
 
-private fun CatalogGraph.inputStates(metadata: RecordingCodeLookup) {
+private fun CatalogGraph.inputStates(
+    metadata: RecordingCodeLookup,
+    drafts: SpotifyAwardDraftShelf?,
+) {
     state<SpotifyCatalogPage.Entry> {
         on<SearchSpotify> {
             guard { it.code != null }
@@ -213,6 +241,10 @@ private fun CatalogGraph.inputStates(metadata: RecordingCodeLookup) {
             guard { it.mbid == null }
             target { SpotifyCatalogPage.Entry(CatalogInputProblem.MusicBrainzId) }
         }
+        on<LookupDraftRecording> {
+            guard { drafts?.recording(it.ref)?.mbid == it.mbid }
+            target { SpotifyCatalogPage.ReadingRecording(it.mbid, it.ref) }
+        }
     }
     state<SpotifyCatalogPage.ReadingRecording> {
         onEnter {
@@ -220,27 +252,55 @@ private fun CatalogGraph.inputStates(metadata: RecordingCodeLookup) {
             dispatch(RecordingCodesRead(metadata.recordingCodes(job.mbid)))
         }
         on<RecordingCodesRead> {
-            target { SpotifyCatalogPage.CodeReview(it.result) }
+            target { SpotifyCatalogPage.CodeReview(it.result, (state as SpotifyCatalogPage.ReadingRecording).draft) }
         }
     }
     state<SpotifyCatalogPage.CodeReview> {
         on<ClearSpotifyCatalog> { target { SpotifyCatalogPage.Entry() } }
         on<SearchWithCode> {
             guard { it.code in (state as SpotifyCatalogPage.CodeReview).codes }
-            target { SpotifyCatalogPage.Looking(it.code, 0) }
+            target { SpotifyCatalogPage.Looking(it.code, 0, (state as SpotifyCatalogPage.CodeReview).draft) }
         }
     }
 }
+
+private fun CatalogGraph.verifiedStates(drafts: SpotifyAwardDraftShelf?) {
+    state<SpotifyCatalogPage.Result> {
+        on<BackToSpotifyCandidates> { target { (state as SpotifyCatalogPage.Result).review } }
+        on<ClearSpotifyCatalog> { target { SpotifyCatalogPage.Entry() } }
+        on<KeepDraftRecording> {
+            guard { (state as SpotifyCatalogPage.Result).canKeepDraft() }
+            target {
+                val current = state as SpotifyCatalogPage.Result
+                SpotifyCatalogPage.Keeping(current, requireNotNull(current.draft), requireNotNull(current.verified))
+            }
+        }
+    }
+    state<SpotifyCatalogPage.Keeping> {
+        onEnter {
+            val ready = state as SpotifyCatalogPage.Keeping
+            dispatch(DraftRecordingKept(drafts?.remember(ready.draft, ready.verified) == true))
+        }
+        on<DraftRecordingKept> {
+            target { (state as SpotifyCatalogPage.Keeping).previous.copy(stored = it.stored) }
+        }
+    }
+}
+
+internal fun SpotifyCatalogPage.Result.canKeepDraft(): Boolean = draft != null && verified != null && stored == null
 
 internal class SpotifyCatalogComponent(
     context: ComponentContext,
     actions: SpotifyCatalogActions,
     metadata: RecordingCodeLookup,
+    draftShelf: SpotifyAwardDraftShelf? = null,
 ) {
+    val draft: StateFlow<SpotifyAwardDraft?> = draftShelf?.state ?: MutableStateFlow(null)
+
     private val store =
         context.retainedMachine(
             key = "desktop-spotify-exact-catalog",
-            machine = spotifyCatalogMachine(actions, metadata),
+            machine = spotifyCatalogMachine(actions, metadata, draftShelf),
             initial = SpotifyCatalogPage.Entry(),
         )
 

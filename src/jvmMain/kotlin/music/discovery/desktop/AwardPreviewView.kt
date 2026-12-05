@@ -38,7 +38,10 @@ internal fun inProgressView(work: RecipeWork): RecipeEditorView.Message =
         }
     }
 
-internal fun awardPreviewView(content: EditorContent.AwardPreview): RecipeEditorView.Overview {
+internal fun awardPreviewView(
+    content: EditorContent.AwardPreview,
+    canStageSpotify: Boolean = false,
+): RecipeEditorView.Overview {
     val plan = content.plan
     val groups = plan.playlists.map { desktopText("awardPlaylist", it.title, it.tracks.size) }
     val trackLines =
@@ -62,7 +65,8 @@ internal fun awardPreviewView(content: EditorContent.AwardPreview): RecipeEditor
             plan.partial -> listOf(desktopText("awardPartial"))
             else -> emptyList()
         }
-    val lines = note + groups + trackLines + issues + content.export.description()
+    val staged = content.spotifyDraftTitle?.let { desktopText("spotifyDraftStaged", it) }
+    val lines = note + groups + trackLines + issues + content.export.description() + listOfNotNull(staged)
     val buttons =
         buildList {
             when {
@@ -72,6 +76,11 @@ internal fun awardPreviewView(content: EditorContent.AwardPreview): RecipeEditor
 
                 content.exportable(partial = false) -> {
                     add(RecipeControl(desktopText("awardZip"), AwardAction.Save))
+                }
+            }
+            if (canStageSpotify && plan.hasOnlineEvidence()) {
+                plan.playlists.forEachIndexed { index, playlist ->
+                    add(RecipeControl(desktopText("spotifyDraftStage", playlist.title), StageAwardGroup(index)))
                 }
             }
             add(RecipeControl(desktopText("awardBack"), AwardAction.Back))

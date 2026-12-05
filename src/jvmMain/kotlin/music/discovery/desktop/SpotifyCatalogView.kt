@@ -5,19 +5,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.Button
 import androidx.compose.material.OutlinedButton
-import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import music.discovery.provider.PublicRead
-import music.discovery.provider.recordingMbidOrNull
 import music.discovery.provider.spotify.AccountAvailability
-import music.discovery.provider.spotify.ExactIsrc
 import music.discovery.provider.spotify.SpotifyCatalogCandidate
 import music.discovery.provider.spotify.SpotifyCatalogLookup
 import music.discovery.provider.spotify.SpotifyCatalogSelection
@@ -26,31 +21,11 @@ import music.discovery.provider.spotify.SpotifyProblem
 @Composable
 internal fun spotifyCatalog(component: SpotifyCatalogComponent) {
     val snapshot by component.state.collectAsUiState()
-    var isrc by remember { mutableStateOf("") }
-    var mbid by remember { mutableStateOf("") }
+    val draft by component.draft.collectAsState()
     Text(desktopText("spotifyCatalogIntro"))
     when (val page = snapshot.context) {
         is SpotifyCatalogPage.Entry -> {
-            page.problem?.let { Text(it.message()) }
-            OutlinedTextField(
-                isrc,
-                { isrc = it },
-                label = { Text(desktopText("spotifyCatalogIsrc")) },
-                singleLine = true,
-            )
-            Button(onClick = { component.dispatch(SearchSpotify(ExactIsrc.parse(isrc))) }) {
-                Text(desktopText("spotifyCatalogSearch"))
-            }
-            Text(desktopText("spotifyCatalogMbidConsent"))
-            OutlinedTextField(
-                mbid,
-                { mbid = it },
-                label = { Text(desktopText("spotifyCatalogMbid")) },
-                singleLine = true,
-            )
-            OutlinedButton(onClick = { component.dispatch(LookupRecordingCodes(recordingMbidOrNull(mbid))) }) {
-                Text(desktopText("spotifyCatalogReadCodes"))
-            }
+            spotifyCatalogEntry(page, component, draft)
         }
 
         is SpotifyCatalogPage.ReadingRecording -> {
@@ -64,7 +39,7 @@ internal fun spotifyCatalog(component: SpotifyCatalogComponent) {
             }
         }
 
-        is SpotifyCatalogPage.Looking, is SpotifyCatalogPage.Confirming -> {
+        is SpotifyCatalogPage.Looking, is SpotifyCatalogPage.Confirming, is SpotifyCatalogPage.Keeping -> {
             Text(desktopText("spotifyCatalogWorking"))
         }
 
@@ -77,6 +52,10 @@ internal fun spotifyCatalog(component: SpotifyCatalogComponent) {
 
         is SpotifyCatalogPage.Result -> {
             spotifyCatalogResult(page.result)
+            if (page.canKeepDraft()) {
+                Button(onClick = { component.dispatch(KeepDraftRecording) }) { Text(desktopText("spotifyDraftKeep")) }
+            }
+            page.stored?.let { Text(desktopText(if (it) "spotifyDraftKept" else "spotifyDraftChanged")) }
             OutlinedButton(onClick = { component.dispatch(BackToSpotifyCandidates) }) {
                 Text(desktopText("spotifyCatalogBackToMatches"))
             }
@@ -111,12 +90,6 @@ private fun recordingCodeReview(
         }
     }
 }
-
-private fun CatalogInputProblem.message(): String =
-    when (this) {
-        CatalogInputProblem.Isrc -> desktopText("spotifyCatalogInvalid")
-        CatalogInputProblem.MusicBrainzId -> desktopText("spotifyCatalogMbidInvalid")
-    }
 
 @Composable
 private fun spotifyCatalogReview(

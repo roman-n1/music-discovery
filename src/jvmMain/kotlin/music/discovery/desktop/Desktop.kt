@@ -57,6 +57,7 @@ fun main() =
             val lastFm = remember { desktopLastFm(window, engine) }
             val appScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
             val spotify = remember { desktopSpotify(window, engine) }
+            val spotifyDraft = remember { SpotifyAwardDraftShelf() }
             val root =
                 remember {
                     DesktopRoot(
@@ -70,6 +71,7 @@ fun main() =
                             AppendPorts(DesktopSpotifyAppend(desktopDatabasePath(), spotify, engine), appScope),
                             CatalogPorts(DesktopSpotifyCatalog(engine, spotify), discovery),
                             CreatePorts(DesktopSpotifyCreate(desktopDatabasePath(), engine, spotify), appScope),
+                            draftShelf = spotifyDraft,
                         ),
                         recipePorts(window, engine, lastFm, appScope),
                     )
@@ -158,6 +160,7 @@ internal data class SpotifyPorts(
     val append: AppendPorts? = null,
     val catalog: CatalogPorts? = null,
     val create: CreatePorts? = null,
+    val draftShelf: SpotifyAwardDraftShelf? = null,
 )
 
 internal sealed interface DesktopChild {
@@ -219,12 +222,20 @@ internal class DesktopRoot(
 
                 Route.SpotifyAppend -> {
                     val ports = requireNotNull(spotify.append)
-                    DesktopChild.Append(SpotifyAppendComponent(childContext, ports.actions, ports.scope))
+                    val component = SpotifyAppendComponent(childContext, ports.actions, ports.scope, spotify.draftShelf)
+                    DesktopChild.Append(component)
                 }
 
                 Route.SpotifyCatalog -> {
                     val ports = requireNotNull(spotify.catalog)
-                    DesktopChild.Catalog(SpotifyCatalogComponent(childContext, ports.spotify, ports.musicBrainz))
+                    val component =
+                        SpotifyCatalogComponent(
+                            childContext,
+                            ports.spotify,
+                            ports.musicBrainz,
+                            spotify.draftShelf,
+                        )
+                    DesktopChild.Catalog(component)
                 }
 
                 Route.SpotifyCreate -> {
@@ -233,7 +244,14 @@ internal class DesktopRoot(
                 }
 
                 Route.Recipes -> {
-                    val editor = RecipeEditorComponent(childContext, recipes.file, recipes.library, recipes.online)
+                    val editor =
+                        RecipeEditorComponent(
+                            childContext,
+                            recipes.file,
+                            recipes.library,
+                            recipes.online,
+                            spotify.draftShelf,
+                        )
                     DesktopChild.Recipes(editor)
                 }
             }
