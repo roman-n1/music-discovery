@@ -69,3 +69,20 @@ References checked 2026-12-05:
   two null counts mean missing evidence. Unrequested or duplicate response IDs are a protocol error.
 - The online CLI uses these adapters with a repository contact URL. CI uses HTTP fixtures and does
   not contact live services. Desktop activation and broader market/use verification are separate.
+
+### Spotify desktop authorization (2026-12-05)
+
+The official [PKCE guide](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow)
+and [redirect requirements](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri)
+allow an explicitly registered loopback IP without a port for ephemeral callback ports.
+Register `http://127.0.0.1/oauth/spotify`, not `localhost`, for this implementation. Only
+`playlist-read-private` and `playlist-modify-private` are requested for private append.
+No public-playlist write, email access, automatic account setup or live-token proof is implied.
+
+### Spotify append identity and pagination (2026-12-05)
+
+[Get Current User's Profile](https://developer.spotify.com/documentation/web-api/reference/get-current-users-profile)
+documents `account_id` as the stable account link. Do not silently substitute the older `id`.
+[Playlist items](https://developer.spotify.com/documentation/web-api/reference/get-playlists-items)
+uses `items[].item` in the current contract. The recovery path verifies a complete read and
+rejects relinked, local or unknown items rather than substituting a different identity.

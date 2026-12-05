@@ -5,6 +5,10 @@ internal sealed interface AppendDecision {
 
     data object DestinationChanged : AppendDecision
 
+    data class ProviderBlocked(
+        val reason: SpotifyProblem,
+    ) : AppendDecision
+
     data object ContentsDiverged : AppendDecision
 
     data object AwaitingCommitEvidence : AppendDecision
@@ -25,14 +29,24 @@ internal sealed interface AppendDecision {
 internal fun decideAppend(
     checkpoint: AppendCheckpoint,
     result: PlaylistRead,
-): AppendDecision {
-    if (result !is PlaylistRead.Complete) return AppendDecision.MissingOrUnstableRead
-    return if (result.target == checkpoint.target) {
-        checkpoint.reconcile(result)
-    } else {
-        AppendDecision.DestinationChanged
+): AppendDecision =
+    when (result) {
+        PlaylistRead.WrongAccount -> {
+            AppendDecision.DestinationChanged
+        }
+
+        is PlaylistRead.Blocked -> {
+            AppendDecision.ProviderBlocked(result.reason)
+        }
+
+        PlaylistRead.Incomplete, PlaylistRead.ChangedDuringRead -> {
+            AppendDecision.MissingOrUnstableRead
+        }
+
+        is PlaylistRead.Complete -> {
+            if (result.target == checkpoint.target) checkpoint.reconcile(result) else AppendDecision.DestinationChanged
+        }
     }
-}
 
 private fun AppendCheckpoint.reconcile(read: PlaylistRead.Complete): AppendDecision =
     when (val write = pending) {

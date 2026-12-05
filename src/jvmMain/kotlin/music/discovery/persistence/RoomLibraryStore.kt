@@ -5,6 +5,8 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import music.discovery.Recipe
 import music.discovery.credential.ConnectionMetadata
+import music.discovery.provider.spotify.AppendGuard
+import music.discovery.provider.spotify.AppendJobStore
 import music.discovery.recipeJson
 import java.nio.file.Files
 import java.nio.file.Path
@@ -12,10 +14,13 @@ import java.nio.file.attribute.PosixFilePermissions
 
 internal class RoomLibraryStore(
     private val database: LibraryDatabase,
+    path: Path,
 ) : LibraryStore,
     AutoCloseable {
     private val dao = database.library()
     val connections: ConnectionMetadata = RoomConnectionMetadata(database.connections())
+    val appendJobs: AppendJobStore = RoomAppendJobs(database.spotifyAppendJobs())
+    val appendGuard: AppendGuard = FileAppendGuard(path)
 
     override suspend fun storeRecipe(
         id: RecipeId,
@@ -43,11 +48,11 @@ internal fun openLibrary(path: Path): RoomLibraryStore {
     val database =
         Room
             .databaseBuilder<LibraryDatabase>(absolute.toString())
-            .addMigrations(LibraryMigrations.from1To2)
+            .addMigrations(LibraryMigrations.from1To2, LibraryMigrations.from2To3)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
-    return RoomLibraryStore(database)
+    return RoomLibraryStore(database, absolute)
 }
 
 private inline fun <reified T> decodeStored(payload: String?): Stored<T> =

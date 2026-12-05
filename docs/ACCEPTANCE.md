@@ -58,3 +58,16 @@ AC-06 partial evidence: the pure append safety tests serialize checkpoints acros
 write and verify a 347-item simulation concludes with exact multiplicity and order. An unchanged
 prefix after timeout, a wrong account, partial pages and an inconsistent snapshot never yield
 another POST instruction. No transport or live account is exercised by this test.
+
+AC-06 further partial evidence: Room-backed worker tests exercise a restart after an ambiguous
+write, persisted compare-and-set, and concurrent local workers. All provider operations remain
+fake; no transport retries, playlist creation, OAuth scopes or live account writes are claimed.
+
+Spotify public-client authorization is exercised with a local loopback callback and a mocked
+token endpoint. That verifies state, S256, private scope checking and form shape, not real
+registration, live redirect, token refresh or account permissions.
+
+The Spotify mocked HTTP transport and Room worker are also tested together: four POSTs with
+347 items, recovery after a successful but unacknowledged second POST, exact account/version
+checks, and final playlist equality. Throttling, quota and auth are distinct at the mocked
+transport boundary; no live account or retry scheduler is implied.
