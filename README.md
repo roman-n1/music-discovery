@@ -41,3 +41,13 @@ The files in [examples/demo](examples/demo) show the recipe, nomination manifest
 observations. The command makes no network requests and does not authenticate these files as
 official data. Incomplete nomination manifests are rejected. Missing ranking evidence and stale
 category IDs produce a partial result; opt in to saving it with `-PallowPartial=true`.
+
+## Desktop offline preview
+
+```sh
+./gradlew run
+```
+
+Generate a preview from the bundled synthetic archive, then use **Save ZIP** to export it.
+The app displays the path it saved. Live providers aren't connected in this increment.
+`./gradlew createDistributable` builds a local Desktop distribution; Linux is the CI host.

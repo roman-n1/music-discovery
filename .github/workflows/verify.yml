@@ -19,8 +19,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
       - name: Check and run the synthetic fixture
         run: >-
-          ./gradlew --no-daemon ktlintCheck detekt jvmTest fixtureCli validateSnapshot generateArchive
+          ./gradlew --no-daemon ktlintCheck detekt jvmTest fixtureCli validateSnapshot generateArchive createDistributable
           -Psnapshot=examples/synthetic-snapshot.json
+      - name: Launch the packaged Desktop application
+        run: |
+          if ! command -v xwininfo >/dev/null || ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb xauth x11-utils
+          fi
+          LANG=C.UTF-8 xvfb-run -a bash scripts/smoke-desktop.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: music-discovery-synthetic-fixture

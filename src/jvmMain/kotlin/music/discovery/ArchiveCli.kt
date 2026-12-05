@@ -46,6 +46,20 @@ internal suspend fun generateArchive(
     output: Path,
     policy: PartialExport,
 ): PlaylistPlan {
+    val plan = planArchive(snapshotJson, recipeText, observationsJson)
+    check(!plan.partial || policy == PartialExport.Allow) {
+        "Partial result: ${plan.unresolvedCount} unresolved nominations and " +
+            "${plan.staleCategories.size} stale categories. Opt in with --allow-partial."
+    }
+    exportZip(plan, output)
+    return plan
+}
+
+internal suspend fun planArchive(
+    snapshotJson: String,
+    recipeText: String,
+    observationsJson: String,
+): PlaylistPlan {
     val imported = importSnapshot(snapshotJson)
     check(imported is SnapshotImport.Complete) { "Nomination snapshot did not pass manifest validation: $imported" }
     val snapshot = imported.snapshot
@@ -66,13 +80,7 @@ internal suspend fun generateArchive(
             DiscoveryProvider { snapshot },
             PopularityProvider { tracks -> tracks.flatMap { byRecording[it.id].orEmpty() } },
         )
-    val plan = generator.generate(recipe)
-    check(!plan.partial || policy == PartialExport.Allow) {
-        "Partial result: ${plan.unresolvedCount} unresolved nominations and " +
-            "${plan.staleCategories.size} stale categories. Opt in with --allow-partial."
-    }
-    exportZip(plan, output)
-    return plan
+    return generator.generate(recipe)
 }
 
 private fun Entry.recordingIds(): List<RecordingId> =

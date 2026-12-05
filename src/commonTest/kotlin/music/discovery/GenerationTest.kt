@@ -90,6 +90,34 @@ class GenerationTest {
     }
 
     @Test
+    fun weightedConsensusUsesNormalizedAverageTieRanks() {
+        val data =
+            observations(primary, listOf(10, 30, 30, 0, 20)) +
+                observations(alternate, listOf(1, 2, 3, 4, 5))
+        val weighted = listOf(WeightedMetric(primary, 3.0), WeightedMetric(alternate))
+        val all = assertIs<RankingResult.Ranked>(rank(tracks, data, weighted, Strategy.CONSENSUS, 10))
+        assertEquals(listOf("3", "2", "5", "1", "4"), all.tracks.map { it.recording.id.value })
+        val expectedScores = listOf(0.78125, 0.71875, 0.625, 0.1875, 0.1875)
+        expectedScores.zip(all.tracks).forEach { (expected, track) ->
+            assertEquals(expected, track.score, absoluteTolerance = 1e-12)
+        }
+        assertEquals(listOf(primary, alternate), all.used)
+        val one = assertIs<RankingResult.Ranked>(rank(tracks, data, weighted, Strategy.CONSENSUS, 1))
+        assertEquals(all.tracks.take(1), one.tracks)
+    }
+
+    @Test
+    fun emptyCohortsStayUnresolvedAndSingletonsHaveFullScore() {
+        val input = observations(primary, listOf(0))
+        assertIs<RankingResult.Unresolved>(rank(emptyList(), input, metrics, Strategy.PRIORITY, 1))
+        val single = assertIs<RankingResult.Ranked>(rank(tracks.take(1), input, metrics, Strategy.PRIORITY, 3))
+        assertEquals(1.0, single.tracks.single().score)
+        assertEquals(listOf(alternate), single.incomplete)
+        assertFailsWith<IllegalArgumentException> { rank(tracks, input, metrics, Strategy.CONSENSUS, 0) }
+        assertFailsWith<IllegalArgumentException> { rank(tracks, input, metrics, Strategy.CONSENSUS, 11) }
+    }
+
+    @Test
     fun splittingConservesInputsForEveryCapAndDoesNotCreateEmptyParts() {
         for (cap in 1..17) {
             for (size in 0..70) {

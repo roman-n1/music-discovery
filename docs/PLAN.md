@@ -7,7 +7,7 @@ Source of truth: [specification](../SPECIFICATION.md). Do not conflate fixture s
 | M0 | In progress | Confirm pinned toolchain and Actron API, document provider decisions, baseline verification and blockers. |
 | M1 | In progress | Common ranking, identity, grouping and recipe contracts; synthetic fixture → JVM CLI → auditable ZIP; tests. |
 | M2 | In progress | Permission-reviewed Grammy snapshots and versioned parser; Last.fm contract/caching/rate limiting; live verification separately. |
-| M3 | Not started | Desktop Compose + Decompose ChildStack + Actron retained screen machines; Room KMP recipes, job checkpoints and migration tests. |
+| M3 | In progress | Desktop Compose + Decompose ChildStack + Actron retained screen machines; Room KMP recipes, job checkpoints and migration tests. |
 | M4 | Not started | Verified Spotify scopes and endpoints, mock export with reconcile/restart, explicit authorized account smoke. |
 | M5 | Out of MVP | Android/iOS compile and smoke, Web storage decision, additional providers. |
 
@@ -43,3 +43,21 @@ Verification (JDK 21, checked-in Gradle wrapper, strict dependency verification)
 `./gradlew --no-daemon ktlintCheck detekt jvmTest fixtureCli validateSnapshot generateArchive -Psnapshot=examples/synthetic-snapshot.json`
 passed. JVM: 17 tests, zero failures/errors/skips. The archive demo generated one playlist with
 four entries: ranked tracks 2, 5 and 3 plus the separately nominated track 1.
+
+### M3 Desktop preview
+
+- `./gradlew run` opens the offline demo. Desktop previews and exports the same synthetic archive
+  as the CLI. Decompose owns the two routes and the Actron store owns preview/save transitions.
+- See [Desktop ADR](adr/0002-desktop-offline.md) and [mutation feasibility](MUTATION.md).
+- Linux packaging uses `createDistributable`; the Verify workflow launches that packaged binary
+  under a virtual X11 display. Local packaging is distinct from that hosted launch check.
+- Next: dynamic recipe editing with typed tri-state, persistent recipes and checkpoints in Room,
+  real fixture/category input selection, run history, cancellation/retry/recreation coverage, and
+  mocked Spotify reconciliation. Live integrations remain disabled.
+
+Local verification on Linux with JDK 21 and strict dependency verification:
+`./gradlew --no-daemon ktlintCheck detekt jvmTest fixtureCli validateSnapshot generateArchive createDistributable -Psnapshot=examples/synthetic-snapshot.json`.
+The 22 JVM tests passed with zero failures/errors/skips and the Linux distribution built.
+The production preview-machine test uses the bundled archive, requires a separate Save action,
+and reads the ZIP it creates. Local window startup could not be checked because the sandbox would
+not open an X11 socket; the hosted runner is the launch test, not a skipped check.
