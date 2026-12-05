@@ -50,3 +50,22 @@ upper limit subject to change, not as permission to persist or redistribute a ca
 Before live enablement, verify current applicable terms, attribution and public-access conditions
 and set a narrower provider-specific storage policy. Local synthetic inputs and the CI artifact
 contain no Last.fm data.
+
+### MusicBrainz and ListenBrainz (no-key online path)
+
+References checked 2026-12-05:
+[MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_API),
+[recording search fields](https://musicbrainz.org/doc/MusicBrainz_API/Search/RecordingSearch),
+[rate limiting](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting),
+[ListenBrainz popularity](https://listenbrainz.readthedocs.io/en/latest/users/api/popularity.html).
+
+- MusicBrainz offers no-key non-commercial API access and requires an identifying User-Agent.
+  Its public API documents an average one-request-per-second IP limit and a 503 on throttling.
+  The read adapter serializes searches per client, starts them at least one second apart,
+  and reports both 503 and 429 rather than retrying in a loop. It keeps recording versions
+  as separate candidates; catalog search rank is not a confirmation.
+- ListenBrainz receives only recording IDs selected for lookup. Use a conservative application
+  batch limit of 25 (not a claim about the provider maximum). A count of zero is an observation;
+  two null counts mean missing evidence. Unrequested or duplicate response IDs are a protocol error.
+- These adapters are verified against HTTP fixtures, not enabled in the app or certified against
+  the live services. Confirm market/use terms and the production contact before activation.

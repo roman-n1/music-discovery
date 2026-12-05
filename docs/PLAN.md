@@ -73,3 +73,7 @@ tools, not a supported offline mode. Last.fm and Spotify are independent optiona
 Optional integration credentials must survive restart on the same device.
 See [ADR 0005](adr/0005-credential-storage.md): OS credential storage for secrets, Room for
 non-secret connection metadata. The base online path neither requires nor creates credentials.
+
+The first online increment implements the shared CSV parser, explicit recording selection and
+HTTP contracts for MusicBrainz and ListenBrainz. The providers are not yet connected to the
+Desktop or CLI entry points. No live check or mutation score is claimed for this increment.
