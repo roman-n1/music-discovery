@@ -12,4 +12,4 @@ This trace describes verified slices, not an MVP completion claim.
 | AC-06 | Not implemented. | Mock Spotify recovery before any live writes. |
 | AC-07 | Statechart JVM compatibility transition, dedup/split properties, exclusion precedence. | Feature machine lifecycle, stale results, cancellation/retry/replay; mutation score not measured. |
 | AC-08 | CLI validates a versioned synthetic nomination archive and ranking observations, runs the engine, and produces a ZIP; partial output requires explicit opt-in. | Grammy → Last.fm → ZIP + mock Spotify; final authorized live checks. |
-| AC-09 | Fixture CLI on JVM. | Compose Desktop; Android/iOS/Web unverified. |
+| AC-09 | Fixture CLI and a packaged Desktop demo use the same generator and bundled input files. | Complete recipe editor, persistent jobs, and non-Linux platform validation. |

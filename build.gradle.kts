@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.kmp)
     alias(libs.plugins.serialization)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.compose.compiler)
 }
 
 kotlin {
@@ -12,6 +14,21 @@ kotlin {
             implementation(libs.json)
             implementation(libs.ktor.client)
             implementation(libs.coroutines)
+        }
+        jvmMain {
+            resources.srcDir("examples")
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                implementation(libs.compose.material)
+                implementation(libs.actron.compose)
+                implementation(libs.actron.decompose)
+                implementation(libs.decompose.core)
+                implementation(libs.decompose.compose)
+                implementation(libs.coroutines.swing)
+            }
+        }
+        jvmTest.dependencies {
+            implementation(libs.kotlin.psi)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -90,4 +107,8 @@ tasks.register<JavaExec>("generateArchive") {
     if (providers.gradleProperty("allowPartial").orNull == "true") {
         args("--allow-partial")
     }
+}
+
+compose.desktop.application {
+    mainClass = "music.discovery.desktop.DesktopKt"
 }
