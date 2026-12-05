@@ -77,3 +77,14 @@ non-secret connection metadata. The base online path neither requires nor create
 The first online increment implements the shared CSV parser, explicit recording selection and
 HTTP contracts for MusicBrainz and ListenBrainz. The providers are not yet connected to the
 Desktop or CLI entry points. No live check or mutation score is claimed for this increment.
+
+### CI lanes
+
+Pull requests and main pushes run five named jobs: wrapper integrity; Kotlin formatting and Detekt;
+JVM tests (including architecture and mocked provider contracts); CLI fixtures and ZIP contract; and
+a Linux Desktop distribution and window-start smoke test. Gradle jobs start only after the wrapper
+passes, then run independently with strict dependency verification. The CLI job opens both generated
+archives, checks declared payload hashes and verifies the expected playlist order and counts.
+Test reports and successful archive files are retained as workflow artifacts. This CI uses no service
+credentials; it does not claim live-service or additional-platform coverage. Mutation testing remains
+a tracked gap in [the PIT baseline](MUTATION.md), not a lowered or advisory success threshold.
