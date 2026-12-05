@@ -18,9 +18,13 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
       - name: Check and run the synthetic fixture
-        run: ./gradlew --no-daemon ktlintCheck detekt jvmTest fixtureCli
+        run: >-
+          ./gradlew --no-daemon ktlintCheck detekt jvmTest fixtureCli validateSnapshot generateArchive
+          -Psnapshot=examples/synthetic-snapshot.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: music-discovery-synthetic-fixture
-          path: build/discovery.zip
+          path: |
+            build/discovery.zip
+            build/archive-discovery.zip
           if-no-files-found: error
