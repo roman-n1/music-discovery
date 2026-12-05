@@ -43,3 +43,8 @@ with a fake vault, distinguish a locked/missing/unavailable vault, verify local 
 remote revocation, and inspect the file for the synthetic secret marker. The v1→v2 migration opens
 a database created from the checked-in v1 schema and retains existing recipes. Actual system-vault
 integration and live credential validity are separate gates.
+
+Last.fm HTTP contract tests exercise the exact release MBID, canonical track count, ordered track
+positions, attribution and rejection of a different or incomplete edition. Separate tests check
+concurrent track lookup with one request, expiry, observed zero and Retry-After blocking both
+album and track calls. These mocked checks do not verify an account, external access or real editions.

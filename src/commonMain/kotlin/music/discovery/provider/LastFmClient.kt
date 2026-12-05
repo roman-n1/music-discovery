@@ -2,12 +2,14 @@ package music.discovery.provider
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.utils.io.errors.IOException
+import kotlinx.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -32,20 +34,24 @@ sealed interface LastFmRead {
 
     data class RateLimited(
         val retryAfter: RetryHint,
-    ) : LastFmRead
+    ) : LastFmFailure
 
-    data object AuthenticationRequired : LastFmRead
+    data object AuthenticationRequired : LastFmFailure
 
-    data object IdentityMismatch : LastFmRead
+    data object IdentityMismatch : LastFmFailure
 
     data object MissingPlaycount : LastFmRead
 
-    data object NotFound : LastFmRead
+    data object NotFound : LastFmFailure
 
-    data object Unavailable : LastFmRead
+    data object Unavailable : LastFmFailure
 
-    data object InvalidResponse : LastFmRead
+    data object InvalidResponse : LastFmFailure
 }
+
+sealed interface LastFmFailure :
+    LastFmRead,
+    LastFmAlbumRead
 
 /** Owns the HTTP client, but not the supplied engine. Never logs key-bearing URLs. */
 class LastFmClient(
@@ -53,7 +59,11 @@ class LastFmClient(
     private val apiKey: String,
     private val observedAt: () -> String,
 ) : AutoCloseable {
-    private val client = HttpClient(engine) { followRedirects = false }
+    private val client =
+        HttpClient(engine) {
+            followRedirects = false
+            install(HttpTimeout) { requestTimeoutMillis = LAST_FM_TIMEOUT_MS }
+        }
 
     override fun close() = client.close()
 
@@ -62,39 +72,65 @@ class LastFmClient(
     }
 
     suspend fun observation(recording: Recording): LastFmRead =
+        when (val result = trackPayload(recording)) {
+            is LastFmPayload.Body -> decode(recording, result.text)
+            is LastFmPayload.Failed -> result.reason
+        }
+
+    internal suspend fun album(request: LastFmAlbumRequest): LastFmAlbumRead =
+        when (
+            val result =
+                payload("album.getInfo") {
+                    parameter("mbid", request.releaseMbid)
+                }
+        ) {
+            is LastFmPayload.Body -> decodeLastFmAlbum(request, result.text)
+            is LastFmPayload.Failed -> result.reason
+        }
+
+    private suspend fun trackPayload(recording: Recording): LastFmPayload =
+        payload("track.getInfo") {
+            parameter("track", recording.title)
+            parameter("artist", recording.artist)
+            parameter("autocorrect", 0)
+        }
+
+    private suspend fun payload(
+        method: String,
+        parameters: HttpRequestBuilder.() -> Unit,
+    ): LastFmPayload =
         try {
             val response =
                 client.get(ENDPOINT) {
-                    parameter("method", "track.getInfo")
-                    parameter("track", recording.title)
-                    parameter("artist", recording.artist)
-                    parameter("autocorrect", 0)
+                    parameter("method", method)
                     parameter("api_key", apiKey)
                     parameter("format", "json")
+                    parameters()
                 }
             when (response.status) {
                 HttpStatusCode.OK -> {
-                    decode(recording, response.bodyAsText())
+                    LastFmPayload.Body(response.bodyAsText())
                 }
 
                 HttpStatusCode.TooManyRequests -> {
-                    LastFmRead.RateLimited(retryHint(response.headers[HttpHeaders.RetryAfter]))
+                    val hint = retryHint(response.headers[HttpHeaders.RetryAfter])
+                    LastFmPayload.Failed(LastFmRead.RateLimited(hint))
                 }
 
                 HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden -> {
-                    LastFmRead.AuthenticationRequired
+                    LastFmPayload.Failed(LastFmRead.AuthenticationRequired)
                 }
 
                 HttpStatusCode.NotFound -> {
-                    LastFmRead.NotFound
+                    LastFmPayload.Failed(LastFmRead.NotFound)
                 }
 
                 else -> {
-                    LastFmRead.Unavailable
+                    LastFmPayload.Failed(LastFmRead.Unavailable)
                 }
             }
         } catch (_: IOException) {
-            LastFmRead.Unavailable
+            LastFmPayload.Failed(LastFmRead.Unavailable)
         }
 
     private fun decode(
@@ -131,6 +167,17 @@ class LastFmClient(
     }
 }
 
+private sealed interface LastFmPayload {
+    data class Body(
+        val text: String,
+    ) : LastFmPayload
+
+    data class Failed(
+        val reason: LastFmFailure,
+    ) : LastFmPayload
+}
+
+private const val LAST_FM_TIMEOUT_MS = 15_000L
 private const val INVALID_REQUEST = 6
 private const val INVALID_API_KEY = 10
 private const val SERVICE_OFFLINE = 11
@@ -138,7 +185,7 @@ private const val TEMPORARY_FAILURE = 16
 private const val SUSPENDED_API_KEY = 26
 private const val RATE_LIMIT_EXCEEDED = 29
 
-private fun providerError(code: Int): LastFmRead =
+internal fun providerError(code: Int): LastFmFailure =
     when (code) {
         INVALID_REQUEST -> LastFmRead.InvalidResponse
         INVALID_API_KEY, SUSPENDED_API_KEY -> LastFmRead.AuthenticationRequired
@@ -156,7 +203,7 @@ private fun retryHint(header: String?): RetryHint =
 
 private val whitespace = Regex("\\s+")
 
-private fun String.sameIdentityText(other: String): Boolean =
+internal fun String.sameIdentityText(other: String): Boolean =
     trim().replace(whitespace, " ").equals(other.trim().replace(whitespace, " "), ignoreCase = true)
 
 @Serializable
