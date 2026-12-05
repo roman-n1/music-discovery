@@ -28,6 +28,7 @@ kotlin {
                 implementation(libs.decompose.core)
                 implementation(libs.decompose.compose)
                 implementation(libs.coroutines.swing)
+                implementation(libs.jna.platform)
             }
         }
         jvmTest {
@@ -149,4 +150,21 @@ tasks.register<JavaExec>("discoverCsv") {
     standardInput = System.`in`
     providers.gradleProperty("csvInput").orNull?.let { args(it) }
     providers.gradleProperty("discoveryOutput").orNull?.let { args(it) }
+}
+
+tasks.register<JavaExec>("keychainSmoke") {
+    group = "verification"
+    description = "Round trip a synthetic secret in an explicitly supplied temporary macOS Keychain"
+    val target = kotlin.targets.getByName("jvm")
+    val compilation = target.compilations.getByName("test")
+    dependsOn(compilation.compileTaskProvider)
+    classpath =
+        files(
+            compilation.output.allOutputs,
+            target.compilations
+                .getByName("main")
+                .output.allOutputs,
+            configurations.getByName("jvmTestRuntimeClasspath"),
+        )
+    mainClass.set("music.discovery.credential.KeychainSmokeKt")
 }
