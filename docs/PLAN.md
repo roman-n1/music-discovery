@@ -12,6 +12,7 @@ Source of truth: [specification](../SPECIFICATION.md). Do not conflate fixture s
 | M5 | Out of MVP | Android/iOS compile and smoke, Web storage decision, additional providers. |
 
 ## Initial decisions
+Read [architecture and engineering rules](ARCHITECTURE.md) before choosing a boundary or lifecycle.
 
 - Shared domain in KMP commonMain; JVM-only filesystem and CLI in jvmMain. No placeholder Gradle modules. Introduce explicit dependency boundaries with real adapters; domain does not import transport, UI, or database APIs.
 - Actron beta.3 at 72709642cbd4221c4099a6b03e3d2d0d9a3a9e3d. Match its Kotlin 2.4.21, Compose 1.12.2 and Decompose 3.5.0; dependency resolution and an actual host compile remain the gates, not the documentation matrix.
