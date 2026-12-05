@@ -5,6 +5,9 @@ import actron.test.dispatchAndAwait
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import music.discovery.provider.PublicRead
+import music.discovery.provider.RecordingCodes
+import music.discovery.provider.RecordingMbid
 import music.discovery.provider.spotify.AccountAvailability
 import music.discovery.provider.spotify.ExactIsrc
 import music.discovery.provider.spotify.SpotifyCatalogCandidate
@@ -21,7 +24,7 @@ class SpotifyCatalogScreenTest {
             val actions = CatalogFixture()
             val store =
                 MachineStore(
-                    spotifyCatalogMachine(actions),
+                    spotifyCatalogMachine(actions) { error("No MusicBrainz request authorized") },
                     SpotifyCatalogPage.Entry(),
                     this,
                     coroutineContext = StandardTestDispatcher(testScheduler),
@@ -39,6 +42,37 @@ class SpotifyCatalogScreenTest {
                 store.dispatchAndAwait(PickSpotifyCandidate(actions.verified.uri))
                 store.state.first { it.context is SpotifyCatalogPage.Result }
                 assertEquals(listOf(actions.verified.uri), actions.picks)
+            } finally {
+                store.close()
+            }
+        }
+
+    @Test
+    fun readingMusicBrainzDoesNotSendAnythingToSpotifyBeforeChoosingAReturnedCode() =
+        runTest {
+            val actions = CatalogFixture()
+            val reviewed = RecordingMbid("11111111-0000-0000-0000-000000000000")
+            val first = requireNotNull(ExactIsrc.parse("USXYZ2600001"))
+            val second = requireNotNull(ExactIsrc.parse("USXYZ2600002"))
+            val store =
+                MachineStore(
+                    spotifyCatalogMachine(actions) { requested ->
+                        assertEquals(reviewed, requested)
+                        PublicRead.Available(RecordingCodes(reviewed, listOf(first)))
+                    },
+                    SpotifyCatalogPage.Entry(),
+                    this,
+                    coroutineContext = StandardTestDispatcher(testScheduler),
+                )
+            try {
+                store.dispatchAndAwait(LookupRecordingCodes(reviewed))
+                store.state.first { it.context is SpotifyCatalogPage.CodeReview }
+                assertEquals(0, actions.searches)
+                store.dispatchAndAwait(SearchWithCode(second))
+                assertEquals(0, actions.searches)
+                store.dispatchAndAwait(SearchWithCode(first))
+                store.state.first { it.context is SpotifyCatalogPage.Review }
+                assertEquals(1, actions.searches)
             } finally {
                 store.close()
             }

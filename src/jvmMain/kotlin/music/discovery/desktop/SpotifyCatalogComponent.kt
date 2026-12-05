@@ -4,9 +4,14 @@ import actron.core.Action
 import actron.decompose.retainedMachine
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
+import actron.statechart.machine.ScreenMachineBuilder
 import actron.statechart.machine.screenMachine
 import com.arkivanov.decompose.ComponentContext
 import io.ktor.client.engine.HttpClientEngine
+import music.discovery.provider.PublicRead
+import music.discovery.provider.RecordingCodeLookup
+import music.discovery.provider.RecordingCodes
+import music.discovery.provider.RecordingMbid
 import music.discovery.provider.spotify.AccountAvailability
 import music.discovery.provider.spotify.ExactIsrc
 import music.discovery.provider.spotify.SPOTIFY_SEARCH_LIMIT
@@ -57,8 +62,19 @@ internal class DesktopSpotifyCatalog(
 
 internal sealed interface SpotifyCatalogPage {
     data class Entry(
-        val invalid: Boolean = false,
+        val problem: CatalogInputProblem? = null,
     ) : SpotifyCatalogPage
+
+    data class ReadingRecording(
+        val mbid: RecordingMbid,
+    ) : SpotifyCatalogPage
+
+    data class CodeReview(
+        val result: PublicRead<RecordingCodes>,
+    ) : SpotifyCatalogPage {
+        val codes: List<ExactIsrc>
+            get() = (result as? PublicRead.Available)?.value?.codes.orEmpty()
+    }
 
     data class Looking(
         val isrc: ExactIsrc,
@@ -94,6 +110,20 @@ internal sealed interface SpotifyCatalogPage {
     ) : SpotifyCatalogPage
 }
 
+internal enum class CatalogInputProblem { Isrc, MusicBrainzId }
+
+internal data class LookupRecordingCodes(
+    val mbid: RecordingMbid?,
+) : Action
+
+internal data class SearchWithCode(
+    val code: ExactIsrc,
+) : Action
+
+private data class RecordingCodesRead(
+    val result: PublicRead<RecordingCodes>,
+) : Action
+
 internal data class SearchSpotify(
     val code: ExactIsrc?,
 ) : Action
@@ -116,68 +146,101 @@ private data class CatalogConfirmed(
     val result: SpotifyCatalogSelection,
 ) : Action
 
-internal fun spotifyCatalogMachine(actions: SpotifyCatalogActions) =
-    screenMachine<SpotifyCatalogPage, Action, Nothing>(
-        id = DefinitionId("desktop-spotify-exact-catalog"),
-        version = DefinitionVersion("1"),
-        initial = SpotifyCatalogPage.Entry(),
-    ) {
-        state<SpotifyCatalogPage.Entry> {
-            on<SearchSpotify> {
-                guard { it.code != null }
-                target { SpotifyCatalogPage.Looking(requireNotNull(it.code), 0) }
-            }
-            on<SearchSpotify> {
-                guard { it.code == null }
-                target { SpotifyCatalogPage.Entry(invalid = true) }
-            }
+internal fun spotifyCatalogMachine(
+    actions: SpotifyCatalogActions,
+    metadata: RecordingCodeLookup,
+) = screenMachine<SpotifyCatalogPage, Action, Nothing>(
+    id = DefinitionId("desktop-spotify-exact-catalog"),
+    version = DefinitionVersion("1"),
+    initial = SpotifyCatalogPage.Entry(),
+) {
+    inputStates(metadata)
+    state<SpotifyCatalogPage.Looking> {
+        onEnter {
+            val job = state as SpotifyCatalogPage.Looking
+            dispatch(CatalogFound(actions.lookup(job.isrc, job.offset)))
         }
-        state<SpotifyCatalogPage.Looking> {
-            onEnter {
-                val job = state as SpotifyCatalogPage.Looking
-                dispatch(CatalogFound(actions.lookup(job.isrc, job.offset)))
-            }
-            on<CatalogFound> {
-                target { SpotifyCatalogPage.Review(state as SpotifyCatalogPage.Looking, it.result) }
-            }
-        }
-        state<SpotifyCatalogPage.Review> {
-            on<ClearSpotifyCatalog> { target { SpotifyCatalogPage.Entry() } }
-            on<MoreSpotifyCandidates> {
-                guard { (state as SpotifyCatalogPage.Review).next != null }
-                target {
-                    val current = state as SpotifyCatalogPage.Review
-                    current.request.copy(offset = requireNotNull(current.next))
-                }
-            }
-            on<PickSpotifyCandidate> {
-                guard { (state as SpotifyCatalogPage.Review).permits(it.selected) }
-                target { SpotifyCatalogPage.Confirming(state as SpotifyCatalogPage.Review, it.selected) }
-            }
-        }
-        state<SpotifyCatalogPage.Confirming> {
-            onEnter {
-                val job = state as SpotifyCatalogPage.Confirming
-                dispatch(CatalogConfirmed(actions.confirm(job.review.request.isrc, job.selected)))
-            }
-            on<CatalogConfirmed> {
-                target { SpotifyCatalogPage.Result((state as SpotifyCatalogPage.Confirming).review, it.result) }
-            }
-        }
-        state<SpotifyCatalogPage.Result> {
-            on<BackToSpotifyCandidates> { target { (state as SpotifyCatalogPage.Result).review } }
-            on<ClearSpotifyCatalog> { target { SpotifyCatalogPage.Entry() } }
+        on<CatalogFound> {
+            target { SpotifyCatalogPage.Review(state as SpotifyCatalogPage.Looking, it.result) }
         }
     }
+    state<SpotifyCatalogPage.Review> {
+        on<ClearSpotifyCatalog> { target { SpotifyCatalogPage.Entry() } }
+        on<MoreSpotifyCandidates> {
+            guard { (state as SpotifyCatalogPage.Review).next != null }
+            target {
+                val current = state as SpotifyCatalogPage.Review
+                current.request.copy(offset = requireNotNull(current.next))
+            }
+        }
+        on<PickSpotifyCandidate> {
+            guard { (state as SpotifyCatalogPage.Review).permits(it.selected) }
+            target { SpotifyCatalogPage.Confirming(state as SpotifyCatalogPage.Review, it.selected) }
+        }
+    }
+    state<SpotifyCatalogPage.Confirming> {
+        onEnter {
+            val job = state as SpotifyCatalogPage.Confirming
+            dispatch(CatalogConfirmed(actions.confirm(job.review.request.isrc, job.selected)))
+        }
+        on<CatalogConfirmed> {
+            target { SpotifyCatalogPage.Result((state as SpotifyCatalogPage.Confirming).review, it.result) }
+        }
+    }
+    state<SpotifyCatalogPage.Result> {
+        on<BackToSpotifyCandidates> { target { (state as SpotifyCatalogPage.Result).review } }
+        on<ClearSpotifyCatalog> { target { SpotifyCatalogPage.Entry() } }
+    }
+}
+
+private typealias CatalogGraph = ScreenMachineBuilder<SpotifyCatalogPage, Action, Nothing>
+
+private fun CatalogGraph.inputStates(metadata: RecordingCodeLookup) {
+    state<SpotifyCatalogPage.Entry> {
+        on<SearchSpotify> {
+            guard { it.code != null }
+            target { SpotifyCatalogPage.Looking(requireNotNull(it.code), 0) }
+        }
+        on<SearchSpotify> {
+            guard { it.code == null }
+            target { SpotifyCatalogPage.Entry(CatalogInputProblem.Isrc) }
+        }
+        on<LookupRecordingCodes> {
+            guard { it.mbid != null }
+            target { SpotifyCatalogPage.ReadingRecording(requireNotNull(it.mbid)) }
+        }
+        on<LookupRecordingCodes> {
+            guard { it.mbid == null }
+            target { SpotifyCatalogPage.Entry(CatalogInputProblem.MusicBrainzId) }
+        }
+    }
+    state<SpotifyCatalogPage.ReadingRecording> {
+        onEnter {
+            val job = state as SpotifyCatalogPage.ReadingRecording
+            dispatch(RecordingCodesRead(metadata.recordingCodes(job.mbid)))
+        }
+        on<RecordingCodesRead> {
+            target { SpotifyCatalogPage.CodeReview(it.result) }
+        }
+    }
+    state<SpotifyCatalogPage.CodeReview> {
+        on<ClearSpotifyCatalog> { target { SpotifyCatalogPage.Entry() } }
+        on<SearchWithCode> {
+            guard { it.code in (state as SpotifyCatalogPage.CodeReview).codes }
+            target { SpotifyCatalogPage.Looking(it.code, 0) }
+        }
+    }
+}
 
 internal class SpotifyCatalogComponent(
     context: ComponentContext,
     actions: SpotifyCatalogActions,
+    metadata: RecordingCodeLookup,
 ) {
     private val store =
         context.retainedMachine(
             key = "desktop-spotify-exact-catalog",
-            machine = spotifyCatalogMachine(actions),
+            machine = spotifyCatalogMachine(actions, metadata),
             initial = SpotifyCatalogPage.Entry(),
         )
 

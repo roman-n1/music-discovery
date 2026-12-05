@@ -3,6 +3,8 @@ package music.discovery.desktop
 import music.discovery.Observation
 import music.discovery.ObservationSource
 import music.discovery.Outcome
+import music.discovery.Recording
+import music.discovery.provider.recordingMbidOrNull
 
 private const val MAX_TRACK_PREVIEW = 80
 private const val MAX_ISSUE_PREVIEW = 10
@@ -40,13 +42,14 @@ internal fun awardPreviewView(content: EditorContent.AwardPreview): RecipeEditor
     val plan = content.plan
     val groups = plan.playlists.map { desktopText("awardPlaylist", it.title, it.tracks.size) }
     val trackLines =
-        plan.playlists.flatMap { it.tracks }.take(MAX_TRACK_PREVIEW).map { pick ->
+        plan.playlists.flatMap { it.tracks }.take(MAX_TRACK_PREVIEW).flatMap { pick ->
             val sources =
                 pick.evidence
                     .flatMap { it.observations }
                     .distinct()
                     .map(Observation::attribution)
-            desktopText("awardTrack", pick.recording.title, pick.recording.artist, sources.joinToString())
+            val track = desktopText("awardTrack", pick.recording.title, pick.recording.artist, sources.joinToString())
+            listOfNotNull(track, pick.recording.musicBrainzIdLabel())
         }
     val issues =
         plan.decisions
@@ -100,3 +103,9 @@ internal fun awardNoticeText(notice: AwardNotice): String =
             AwardNotice.Cancelled -> "awardCancelled"
         },
     )
+
+private fun Recording.musicBrainzIdLabel(): String? =
+    id.value
+        .takeIf { id.namespace == "musicbrainz" }
+        ?.let(::recordingMbidOrNull)
+        ?.let { desktopText("spotifyCatalogSourceMbid", it.value) }

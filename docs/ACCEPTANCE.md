@@ -111,3 +111,8 @@ a reconnect between checks. A lost success reply does not lead to another POST; 
 empty playlist IDs survive reopening. The Desktop test verifies neither review nor inspection
 creates a playlist before the separate approval. The provider visibility flag is not considered
 proof of access privacy. Actual Spotify creation was not performed.
+
+A mocked MusicBrainz lookup checks the reviewed recording UUID and request fields, rejects a
+different response UUID and invalid codes, and preserves distinct exact codes. The Desktop
+screen test proves that lookup does not contact Spotify until the user deliberately chooses one
+code found for that recording; an injected choice from another recording is ignored.

@@ -119,7 +119,9 @@ private fun DiscoveryState.Preview.reportView(): DiscoveryView =
     DiscoveryView(
         desktopText("preview"),
         listOf(desktopText("reportSummary", report.tracks.size, report.omitted.size, report.rejected.size)) +
-            report.tracks.map { it.describe() } + report.omitted.map { it.describe() } + outcome.describe(),
+            report.tracks.flatMap {
+                listOf(it.describe(), desktopText("spotifyCatalogSourceMbid", it.confirmed.recording.id.value))
+            } + report.omitted.map { it.describe() } + outcome.describe(),
         listOf(button("save", DiscoveryAction.Save), reset),
     )
 

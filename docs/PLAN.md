@@ -335,3 +335,9 @@ Spotify's [playlist creation](https://developer.spotify.com/documentation/web-ap
 sets the profile visibility flag, not access control. The user sets true privacy in Spotify
 before separately previewing and approving a track append. Live authorization and writes
 remain gated by a configured real Spotify app and explicit end-user actions.
+
+The optional Spotify catalog screen can look up source recording codes using a reviewed MusicBrainz
+recording ID. Pressing this lookup sends only the selected ID to MusicBrainz (no Spotify call). The
+response must have the same ID; multiple ISRC values remain separate choices, and no matches are
+fabricated. An explicit choice sends just that code to Spotify. The MusicBrainz adapter shares the
+normal application request limiter and follows the [MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_API).

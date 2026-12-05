@@ -25,13 +25,15 @@ import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.seconds
 
 private const val MAX_CANDIDATES = 20
+private const val MAX_RECORDING_CODES = 64
 internal const val MAX_LISTENBRAINZ_BATCH = 25
 private const val REQUEST_TIMEOUT_MS = 15_000L
 
 internal class MetaBrainzClient(
     engine: HttpClientEngine,
     private val userAgent: String,
-) : OpenDiscovery {
+) : OpenDiscovery,
+    RecordingCodeLookup {
     private val client =
         HttpClient(engine) {
             followRedirects = false
@@ -61,6 +63,24 @@ internal class MetaBrainzClient(
                     PublicRead.Throttled(response.retryHint())
                 } else {
                     response.decode { body -> decodeCandidates(body) }
+                }
+            }
+        }
+
+    override suspend fun recordingCodes(mbid: RecordingMbid): PublicRead<RecordingCodes> =
+        catalogLock.withLock {
+            delay(1.seconds)
+            read {
+                val response =
+                    client.get("https://musicbrainz.org/ws/2/recording/${mbid.value}") {
+                        header(HttpHeaders.UserAgent, userAgent)
+                        parameter("inc", "isrcs")
+                        parameter("fmt", "json")
+                    }
+                if (response.status == HttpStatusCode.ServiceUnavailable) {
+                    PublicRead.Throttled(response.retryHint())
+                } else {
+                    response.decode { body -> decodeRecordingCodes(body, mbid) }
                 }
             }
         }
@@ -130,6 +150,22 @@ private fun decodeCandidates(body: String): List<RecordingCandidate> {
             )
         }.distinctBy { it.id }
 }
+
+private fun decodeRecordingCodes(
+    body: String,
+    requested: RecordingMbid,
+): RecordingCodes {
+    val wire = json.decodeFromString<RecordingCodesWire>(body)
+    require(RecordingMbid(wire.id) == requested && wire.isrcs.size <= MAX_RECORDING_CODES)
+    val codes = wire.isrcs.map { requireNotNull(RecordingCode.parse(it)) }.distinct()
+    return RecordingCodes(requested, codes)
+}
+
+@Serializable
+private data class RecordingCodesWire(
+    val id: String,
+    val isrcs: List<String> = emptyList(),
+)
 
 private fun decodeListenCounts(
     body: String,

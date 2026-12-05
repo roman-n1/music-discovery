@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
+import music.discovery.provider.PublicRead
+import music.discovery.provider.recordingMbidOrNull
 import music.discovery.provider.spotify.AccountAvailability
 import music.discovery.provider.spotify.ExactIsrc
 import music.discovery.provider.spotify.SpotifyCatalogCandidate
@@ -25,10 +27,11 @@ import music.discovery.provider.spotify.SpotifyProblem
 internal fun spotifyCatalog(component: SpotifyCatalogComponent) {
     val snapshot by component.state.collectAsUiState()
     var isrc by remember { mutableStateOf("") }
+    var mbid by remember { mutableStateOf("") }
     Text(desktopText("spotifyCatalogIntro"))
     when (val page = snapshot.context) {
         is SpotifyCatalogPage.Entry -> {
-            if (page.invalid) Text(desktopText("spotifyCatalogInvalid"))
+            page.problem?.let { Text(it.message()) }
             OutlinedTextField(
                 isrc,
                 { isrc = it },
@@ -37,6 +40,27 @@ internal fun spotifyCatalog(component: SpotifyCatalogComponent) {
             )
             Button(onClick = { component.dispatch(SearchSpotify(ExactIsrc.parse(isrc))) }) {
                 Text(desktopText("spotifyCatalogSearch"))
+            }
+            Text(desktopText("spotifyCatalogMbidConsent"))
+            OutlinedTextField(
+                mbid,
+                { mbid = it },
+                label = { Text(desktopText("spotifyCatalogMbid")) },
+                singleLine = true,
+            )
+            OutlinedButton(onClick = { component.dispatch(LookupRecordingCodes(recordingMbidOrNull(mbid))) }) {
+                Text(desktopText("spotifyCatalogReadCodes"))
+            }
+        }
+
+        is SpotifyCatalogPage.ReadingRecording -> {
+            Text(desktopText("spotifyCatalogReadingCodes"))
+        }
+
+        is SpotifyCatalogPage.CodeReview -> {
+            recordingCodeReview(page, component)
+            OutlinedButton(onClick = { component.dispatch(ClearSpotifyCatalog) }) {
+                Text(desktopText("spotifyCatalogEdit"))
             }
         }
 
@@ -62,6 +86,37 @@ internal fun spotifyCatalog(component: SpotifyCatalogComponent) {
         }
     }
 }
+
+@Composable
+private fun recordingCodeReview(
+    page: SpotifyCatalogPage.CodeReview,
+    component: SpotifyCatalogComponent,
+) {
+    when (page.result) {
+        is PublicRead.Available -> {
+            if (page.codes.isEmpty()) Text(desktopText("spotifyCatalogNoCodes"))
+            page.codes.forEach { code ->
+                Button(onClick = { component.dispatch(SearchWithCode(code)) }) {
+                    Text(desktopText("spotifyCatalogSearchCode", code.value))
+                }
+            }
+        }
+
+        is PublicRead.Throttled -> {
+            Text(desktopText("spotifyCatalogCodesLimited"))
+        }
+
+        PublicRead.Unavailable, PublicRead.InvalidResponse -> {
+            Text(desktopText("spotifyCatalogCodesFailed"))
+        }
+    }
+}
+
+private fun CatalogInputProblem.message(): String =
+    when (this) {
+        CatalogInputProblem.Isrc -> desktopText("spotifyCatalogInvalid")
+        CatalogInputProblem.MusicBrainzId -> desktopText("spotifyCatalogMbidInvalid")
+    }
 
 @Composable
 private fun spotifyCatalogReview(

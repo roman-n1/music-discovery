@@ -4,26 +4,14 @@ import io.ktor.client.engine.HttpClientEngine
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import music.discovery.credential.CredentialMaterial
-import kotlin.jvm.JvmInline
+import music.discovery.provider.RecordingCode
 
 internal const val SPOTIFY_SEARCH_LIMIT = 10
 internal const val SPOTIFY_SEARCH_MAX_OFFSET = 1_000
 
-private val isrcPattern = Regex("[A-Z]{2}[A-Z0-9]{3}[0-9]{7}")
 private val spotifyIdPattern = Regex("[A-Za-z0-9]{22}")
 
-/** A recording identifier, not a release or popularity metric. */
-@JvmInline
-internal value class ExactIsrc private constructor(
-    val value: String,
-) {
-    companion object {
-        fun parse(text: String): ExactIsrc? {
-            val compact = text.trim().replace("-", "").uppercase()
-            return compact.takeIf(isrcPattern::matches)?.let(::ExactIsrc)
-        }
-    }
-}
+internal typealias ExactIsrc = RecordingCode
 
 internal enum class AccountAvailability { Available, Unavailable, Unknown }
 
