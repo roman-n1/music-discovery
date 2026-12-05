@@ -18,9 +18,12 @@ import music.discovery.provider.spotify.previewAppend
 import java.io.IOException
 import java.nio.file.Path
 
+internal enum class SpotifyTokenUse { Active, ExplicitRefresh }
+
 internal interface SpotifyTokenAccess {
     suspend fun <T> useToken(
         unavailable: T,
+        mode: SpotifyTokenUse = SpotifyTokenUse.Active,
         operation: suspend (CredentialMaterial) -> T,
     ): T
 }
@@ -36,6 +39,7 @@ internal sealed interface SpotifyAppendPreviewResult {
 internal sealed interface SpotifyAppendResult {
     data class Show(
         val status: SpotifyExportStatus,
+        val target: PlaylistTarget? = null,
     ) : SpotifyAppendResult
 
     data object NoAccess : SpotifyAppendResult
@@ -49,6 +53,8 @@ internal interface SpotifyAppendActions {
     suspend fun approve(approved: AppendPreview.Proposed): SpotifyAppendResult
 
     suspend fun resume(playlistId: String): SpotifyAppendResult
+
+    suspend fun refreshAndResume(expected: PlaylistTarget): SpotifyAppendResult
 }
 
 internal class DesktopSpotifyAppend(
@@ -85,7 +91,7 @@ internal class DesktopSpotifyAppend(
             when (account) {
                 is SpotifyAccountRead.Found -> {
                     if (account.accountId == target.account) {
-                        SpotifyAppendResult.Show(worker.approveAndRun(approved))
+                        SpotifyAppendResult.Show(worker.approveAndRun(approved), target)
                     } else {
                         SpotifyAppendResult.AccountChanged
                     }
@@ -102,7 +108,24 @@ internal class DesktopSpotifyAppend(
             when (val account = transport.currentAccount()) {
                 is SpotifyAccountRead.Found -> {
                     val target = PlaylistTarget(account.accountId, playlistId)
-                    SpotifyAppendResult.Show(worker.resume(target))
+                    SpotifyAppendResult.Show(worker.resume(target), target)
+                }
+
+                else -> {
+                    SpotifyAppendResult.NoAccess
+                }
+            }
+        }
+
+    override suspend fun refreshAndResume(expected: PlaylistTarget): SpotifyAppendResult =
+        withWorker(SpotifyTokenUse.ExplicitRefresh) { transport, worker ->
+            when (val account = transport.currentAccount()) {
+                is SpotifyAccountRead.Found -> {
+                    if (account.accountId == expected.account) {
+                        SpotifyAppendResult.Show(worker.resumeAfterRefresh(expected), expected)
+                    } else {
+                        SpotifyAppendResult.AccountChanged
+                    }
                 }
 
                 else -> {
@@ -112,9 +135,10 @@ internal class DesktopSpotifyAppend(
         }
 
     private suspend fun withWorker(
+        mode: SpotifyTokenUse = SpotifyTokenUse.Active,
         job: suspend (SpotifyHttpTransport, SpotifyAppendCoordinator) -> SpotifyAppendResult,
     ): SpotifyAppendResult =
-        access.useToken<SpotifyAppendResult>(SpotifyAppendResult.NoAccess) { token ->
+        access.useToken<SpotifyAppendResult>(SpotifyAppendResult.NoAccess, mode) { token ->
             SpotifyHttpTransport(engine, token, privateOnly = true).use { transport ->
                 withLibrary {
                     val coordinator = SpotifyAppendCoordinator(it.appendJobs, it.appendGuard, transport)

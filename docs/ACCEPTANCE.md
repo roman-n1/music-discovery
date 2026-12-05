@@ -122,3 +122,8 @@ confirm that staging sends no provider request, reading MusicBrainz does not que
 the verified URI is not kept until an explicit action. A draft test proves exact player URI
 order even when tracks are verified out of order, and refuses a stale result after replacement.
 Loading the verified subset only fills the append form; it never submits a playlist write.
+
+A mocked authorization refusal pauses a saved Spotify append across a Room reopen. The
+Desktop screen requires a new explicit refresh action for the same reviewed target, and the
+successful refresh clears only the authorization pause while spending the single saved
+recovery allowance. The existing read-back rules still govern all append safety decisions.

@@ -12,7 +12,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import music.discovery.provider.spotify.AppendInput
 import music.discovery.provider.spotify.AppendInputResult
+import music.discovery.provider.spotify.AppendPause
 import music.discovery.provider.spotify.AppendPreview
+import music.discovery.provider.spotify.BlockedReason
+import music.discovery.provider.spotify.PlaylistTarget
+import music.discovery.provider.spotify.SpotifyExportStatus
 import music.discovery.provider.spotify.parseAppendInput
 import music.discovery.provider.spotify.validPlaylistId
 
@@ -55,6 +59,8 @@ internal data object ApproveAppend : Action
 
 internal data object EditAppend : Action
 
+internal data object RefreshAuthorizedAppend : Action
+
 private data class AppendPreviewed(
     val result: SpotifyAppendPreviewResult,
 ) : Action
@@ -70,6 +76,10 @@ internal sealed interface AppendCommand {
 
     data class Resume(
         val playlist: String,
+    ) : AppendCommand
+
+    data class Refresh(
+        val target: PlaylistTarget,
     ) : AppendCommand
 }
 
@@ -127,6 +137,13 @@ internal fun spotifyAppendMachine(
     }
     state<SpotifyAppendPage.Finished> {
         on<EditAppend> { target { SpotifyAppendPage.Enter() } }
+        on<RefreshAuthorizedAppend> {
+            guard { (state as SpotifyAppendPage.Finished).refreshTarget() != null }
+            target {
+                val expected = requireNotNull((state as SpotifyAppendPage.Finished).refreshTarget())
+                SpotifyAppendPage.Writing(AppendCommand.Refresh(expected))
+            }
+        }
     }
 }
 
@@ -159,4 +176,11 @@ private suspend fun SpotifyAppendActions.write(command: AppendCommand): SpotifyA
     when (command) {
         is AppendCommand.Start -> approve(command.proposal)
         is AppendCommand.Resume -> resume(command.playlist)
+        is AppendCommand.Refresh -> refreshAndResume(command.target)
     }
+
+internal fun SpotifyAppendPage.Finished.refreshTarget(): PlaylistTarget? {
+    val current = result as? SpotifyAppendResult.Show
+    val pause = (current?.status as? SpotifyExportStatus.Paused)?.reason
+    return current?.target?.takeIf { pause == AppendPause.Blocked(BlockedReason.RefreshRequired) }
+}

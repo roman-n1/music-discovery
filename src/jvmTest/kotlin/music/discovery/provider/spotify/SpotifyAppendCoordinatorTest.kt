@@ -39,22 +39,54 @@ class SpotifyAppendCoordinatorTest {
                 directory.deleteRecursively()
             }
         }
+
+    @OptIn(ExperimentalPathApi::class)
+    @Test
+    fun resumeAfterFreshAuthorizationSpendsTheDurableBudgetAndRechecksBeforeWriting() =
+        runTest {
+            val directory = createTempDirectory()
+            try {
+                val path = directory.resolve("spotify-refresh.sqlite")
+                val transport = FixtureAppendTransport(rejectFirst = true)
+                val input = AppendInput(PRIVATE_PLAYLIST, listOf(newTrack))
+                val preview = assertIs<AppendPreview.Proposed>(previewAppend(input, transport.read(account)))
+                val blocked = SpotifyExportStatus.Paused(AppendPause.Blocked(BlockedReason.RefreshRequired))
+                openLibrary(path).use { library ->
+                    val coordinator = SpotifyAppendCoordinator(library.appendJobs, library.appendGuard, transport)
+                    assertEquals(blocked, coordinator.approveAndRun(preview))
+                }
+                openLibrary(path).use { library ->
+                    val coordinator = SpotifyAppendCoordinator(library.appendJobs, library.appendGuard, transport)
+                    assertEquals(blocked, coordinator.resume(account))
+                    assertEquals(1, transport.posts)
+                    assertEquals(SpotifyExportStatus.Verified(1), coordinator.resumeAfterRefresh(account))
+                    assertEquals(2, transport.posts)
+                    assertEquals(SpotifyExportStatus.Unavailable, coordinator.resumeAfterRefresh(account))
+                    assertEquals(listOf(oldTrack, oldTrack, newTrack), transport.items)
+                }
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
 }
 
-private class FixtureAppendTransport : AppendTransport {
+private class FixtureAppendTransport(
+    private val rejectFirst: Boolean = false,
+) : AppendTransport {
     var items = listOf(oldTrack, oldTrack)
         private set
     var posts = 0
         private set
 
     override suspend fun read(target: PlaylistTarget): PlaylistRead =
-        PlaylistRead.Complete(target, SnapshotVersion("fixture-$posts"), items)
+        PlaylistRead.Complete(target, SnapshotVersion("fixture-${items.size}"), items)
 
     override suspend fun post(
         target: PlaylistTarget,
         items: List<SpotifyTrackUri>,
     ): WriteReceipt {
         posts++
+        if (rejectFirst && posts == 1) return WriteReceipt.Rejected(SpotifyProblem.AuthenticationRequired)
         this.items += items
         return WriteReceipt.Acknowledged
     }

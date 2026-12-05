@@ -14,14 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import music.discovery.provider.spotify.AppendDecision
 import music.discovery.provider.spotify.AppendInputResult
-import music.discovery.provider.spotify.AppendPause
 import music.discovery.provider.spotify.AppendPreview
-import music.discovery.provider.spotify.BlockedReason
-import music.discovery.provider.spotify.SpotifyExportStatus
-import music.discovery.provider.spotify.SpotifyProblem
-import java.time.Instant
 
 private const val SHOW_INVALID_ROWS = 12
 
@@ -82,8 +76,7 @@ internal fun spotifyAppend(component: SpotifyAppendComponent) {
         }
 
         is SpotifyAppendPage.Finished -> {
-            Text(page.result.message())
-            OutlinedButton(onClick = { component.dispatch(EditAppend) }) { Text(desktopText("spotifyAppendEdit")) }
+            spotifyAppendFinished(page, component)
         }
     }
 }
@@ -118,7 +111,7 @@ private fun spotifyPreviewResult(preview: AppendPreview) {
         }
 
         is AppendPreview.Blocked -> {
-            Text(preview.cause.message())
+            Text(preview.cause.appendMessage())
         }
 
         AppendPreview.UnstablePlaylist -> {
@@ -152,58 +145,6 @@ private fun AppendInputResult.message(): String =
         is AppendInputResult.Valid -> {
             error("Valid input is not an error")
         }
-    }
-
-private fun SpotifyAppendResult.message(): String =
-    when (this) {
-        SpotifyAppendResult.NoAccess -> desktopText("spotifyAppendNoAccess")
-        SpotifyAppendResult.AccountChanged -> desktopText("spotifyAppendWrongAccount")
-        is SpotifyAppendResult.Show -> status.message()
-    }
-
-private fun SpotifyExportStatus.message(): String =
-    when (this) {
-        is SpotifyExportStatus.Verified -> desktopText("spotifyAppendVerified", added)
-        is SpotifyExportStatus.Paused -> reason.message()
-        is SpotifyExportStatus.Review -> decision.message()
-        SpotifyExportStatus.AlreadyRecorded -> desktopText("spotifyAppendRecorded")
-        SpotifyExportStatus.MissingJob -> desktopText("spotifyAppendMissing")
-        SpotifyExportStatus.WorkerBusy -> desktopText("spotifyAppendBusy")
-        SpotifyExportStatus.Unavailable -> desktopText("spotifyAppendUnavailable")
-    }
-
-private fun AppendDecision.message(): String =
-    when (this) {
-        AppendDecision.AwaitingCommitEvidence -> desktopText("spotifyAppendUnknown")
-        AppendDecision.ContentsDiverged -> desktopText("spotifyAppendDiverged")
-        AppendDecision.DestinationChanged -> desktopText("spotifyAppendWrongAccount")
-        is AppendDecision.ProviderBlocked -> reason.message()
-        else -> desktopText("spotifyAppendUnstable")
-    }
-
-private fun AppendPause.message(): String =
-    when (this) {
-        is AppendPause.WaitUntil -> desktopText("spotifyAppendRetryAt", Instant.ofEpochMilli(epochMillis).toString())
-        is AppendPause.Blocked -> reason.message()
-        AppendPause.None -> desktopText("spotifyAppendUnavailable")
-    }
-
-private fun BlockedReason.message(): String =
-    when (this) {
-        BlockedReason.RefreshRequired, BlockedReason.ReauthorizationRequired -> desktopText("spotifyAppendNoAccess")
-        BlockedReason.Permission, BlockedReason.MissingTarget -> desktopText("spotifyAppendNotPrivate")
-        BlockedReason.Quota -> desktopText("spotifyAppendQuota")
-        BlockedReason.InvalidResponse -> desktopText("spotifyAppendUnstable")
-    }
-
-private fun SpotifyProblem.message(): String =
-    when (this) {
-        SpotifyProblem.AuthenticationRequired -> desktopText("spotifyAppendNoAccess")
-        SpotifyProblem.Forbidden, SpotifyProblem.NotFound -> desktopText("spotifyAppendNotPrivate")
-        SpotifyProblem.QuotaExceeded -> desktopText("spotifyAppendQuota")
-        is SpotifyProblem.Throttled -> desktopText("spotifyAppendThrottled")
-        SpotifyProblem.InvalidResponse, SpotifyProblem.ReadBudgetExceeded -> desktopText("spotifyAppendUnstable")
-        SpotifyProblem.Unavailable -> desktopText("spotifyAppendUnavailable")
     }
 
 private fun SpotifyAwardDraft.appendDraftLabel(): String =

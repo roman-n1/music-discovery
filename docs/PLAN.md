@@ -351,3 +351,8 @@ Spotify candidate and explicitly keeps the verified URI. A versioned reference r
 result if the staged group was replaced. The append screen can load the verified tracks in
 their original order or explicitly use only the verified subset, with the number left out.
 This only fills the append preview; the target is checked and written in separate actions.
+
+If an approved Spotify append is paused after a definite authorization refusal, the Desktop
+can explicitly refresh the grant and recheck the same target account. A successful refresh
+spends the saved job's one authorization recovery step before resuming. An expired or refused
+grant never clears an uncertain batch; the worker still uses verified read-back.
