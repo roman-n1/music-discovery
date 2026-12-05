@@ -3,8 +3,10 @@ package music.discovery.desktop
 import actron.compose.collectAsUiState
 import actron.core.Action
 import actron.decompose.retainedMachine
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.Button
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
@@ -49,7 +51,7 @@ internal fun recipeEditor(component: RecipeEditorComponent) {
 
         is RecipeEditorView.Overview -> {
             Text(view.detail)
-            view.lines.forEach { Text(it) }
+            SelectionContainer { Column { view.lines.forEach { Text(it) } } }
             recipeControls(view.buttons, component)
         }
 

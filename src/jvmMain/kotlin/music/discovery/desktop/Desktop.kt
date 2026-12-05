@@ -44,6 +44,7 @@ import music.discovery.awards.AwardRunWorker
 import music.discovery.credential.MacKeychain
 import music.discovery.provider.MetaBrainzClient
 import music.discovery.provider.OpenDiscovery
+import music.discovery.provider.RecordingCodeLookup
 import java.awt.Component
 import java.time.Instant
 
@@ -67,7 +68,7 @@ fun main() =
                         SpotifyPorts(
                             spotify,
                             AppendPorts(DesktopSpotifyAppend(desktopDatabasePath(), spotify, engine), appScope),
-                            DesktopSpotifyCatalog(engine, spotify),
+                            CatalogPorts(DesktopSpotifyCatalog(engine, spotify), discovery),
                             CreatePorts(DesktopSpotifyCreate(desktopDatabasePath(), engine, spotify), appScope),
                         ),
                         recipePorts(window, engine, lastFm, appScope),
@@ -147,10 +148,15 @@ internal data class CreatePorts(
     val scope: CoroutineScope,
 )
 
+internal data class CatalogPorts(
+    val spotify: SpotifyCatalogActions,
+    val musicBrainz: RecordingCodeLookup,
+)
+
 internal data class SpotifyPorts(
     val link: SpotifyActions,
     val append: AppendPorts? = null,
-    val catalog: SpotifyCatalogActions? = null,
+    val catalog: CatalogPorts? = null,
     val create: CreatePorts? = null,
 )
 
@@ -217,8 +223,8 @@ internal class DesktopRoot(
                 }
 
                 Route.SpotifyCatalog -> {
-                    val actions = requireNotNull(spotify.catalog)
-                    DesktopChild.Catalog(SpotifyCatalogComponent(childContext, actions))
+                    val ports = requireNotNull(spotify.catalog)
+                    DesktopChild.Catalog(SpotifyCatalogComponent(childContext, ports.spotify, ports.musicBrainz))
                 }
 
                 Route.SpotifyCreate -> {
