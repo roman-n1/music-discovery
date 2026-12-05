@@ -41,8 +41,15 @@ internal interface LibraryDao {
 }
 
 @Database(
-    entities = [RecipeRow::class, ReviewRow::class, ConnectionRow::class, SpotifyAppendRow::class, AwardRunRow::class],
-    version = 4,
+    entities = [
+        RecipeRow::class,
+        ReviewRow::class,
+        ConnectionRow::class,
+        SpotifyAppendRow::class,
+        AwardRunRow::class,
+        SpotifyCreateRow::class,
+    ],
+    version = 5,
 )
 @ConstructedBy(LibraryDatabaseConstructor::class)
 internal abstract class LibraryDatabase : RoomDatabase() {
@@ -53,6 +60,8 @@ internal abstract class LibraryDatabase : RoomDatabase() {
     abstract fun spotifyAppendJobs(): SpotifyAppendDao
 
     abstract fun awardJournal(): AwardRunDao
+
+    abstract fun spotifyCreateJournal(): SpotifyCreateDao
 }
 
 internal expect object LibraryDatabaseConstructor : RoomDatabaseConstructor<LibraryDatabase> {

@@ -60,4 +60,21 @@ internal object LibraryMigrations {
                 )
             }
         }
+
+    val from4To5 =
+        object : Migration(4, 5) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `spotify_create_jobs` (
+                      `account` TEXT NOT NULL,
+                      `name` TEXT NOT NULL,
+                      `state` TEXT NOT NULL,
+                      `evidence` TEXT,
+                      PRIMARY KEY (`account`, `name`)
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
 }

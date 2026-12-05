@@ -321,3 +321,17 @@ Contracts: [Search](https://developer.spotify.com/documentation/web-api/referenc
 [Development Mode migration](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide).
 The signed-in account's market takes priority. The adapter sends no extra market or copied
 local catalog fields. Exact ID acquisition and the visible review route are integrated separately.
+
+### Explicit Spotify playlist creation
+
+A user may review the exact name and connected account, then approve one request to create an
+empty unlisted playlist. The account is rechecked at approval. Local Room reserves the operation
+using the account/name pair before the first request; a failed or missing response never triggers
+a second create, including after restart. A successful result is reported only after persisting
+the returned Spotify playlist ID. If the response is inconclusive, inspect Spotify directly.
+Storing operation names and IDs locally does not store OAuth secrets.
+
+Spotify's [playlist creation](https://developer.spotify.com/documentation/web-api/reference/create-playlist)
+sets the profile visibility flag, not access control. The user sets true privacy in Spotify
+before separately previewing and approving a track append. Live authorization and writes
+remain gated by a configured real Spotify app and explicit end-user actions.

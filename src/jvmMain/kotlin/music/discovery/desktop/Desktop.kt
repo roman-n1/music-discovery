@@ -68,6 +68,7 @@ fun main() =
                             spotify,
                             AppendPorts(DesktopSpotifyAppend(desktopDatabasePath(), spotify, engine), appScope),
                             DesktopSpotifyCatalog(engine, spotify),
+                            CreatePorts(DesktopSpotifyCreate(desktopDatabasePath(), engine, spotify), appScope),
                         ),
                         recipePorts(window, engine, lastFm, appScope),
                     )
@@ -128,7 +129,7 @@ private fun desktopSpotify(
 }
 
 @Serializable
-internal enum class Route { Discovery, Integrations, Recipes, SpotifyAppend, SpotifyCatalog }
+internal enum class Route { Discovery, Integrations, Recipes, SpotifyAppend, SpotifyCatalog, SpotifyCreate }
 
 internal data class RecipePorts(
     val file: RecipeArchiveFile,
@@ -141,13 +142,23 @@ internal data class AppendPorts(
     val scope: CoroutineScope,
 )
 
+internal data class CreatePorts(
+    val actions: SpotifyCreateActions,
+    val scope: CoroutineScope,
+)
+
 internal data class SpotifyPorts(
     val link: SpotifyActions,
     val append: AppendPorts? = null,
     val catalog: SpotifyCatalogActions? = null,
+    val create: CreatePorts? = null,
 )
 
 internal sealed interface DesktopChild {
+    data class Create(
+        val component: SpotifyCreateComponent,
+    ) : DesktopChild
+
     data class Catalog(
         val component: SpotifyCatalogComponent,
     ) : DesktopChild
@@ -210,6 +221,11 @@ internal class DesktopRoot(
                     DesktopChild.Catalog(SpotifyCatalogComponent(childContext, actions))
                 }
 
+                Route.SpotifyCreate -> {
+                    val ports = requireNotNull(spotify.create)
+                    DesktopChild.Create(SpotifyCreateComponent(childContext, ports.actions, ports.scope))
+                }
+
                 Route.Recipes -> {
                     val editor = RecipeEditorComponent(childContext, recipes.file, recipes.library, recipes.online)
                     DesktopChild.Recipes(editor)
@@ -224,6 +240,8 @@ internal class DesktopRoot(
     fun showSpotifyAppend() = navigation.pushNew(Route.SpotifyAppend)
 
     fun showSpotifyCatalog() = navigation.pushNew(Route.SpotifyCatalog)
+
+    fun showSpotifyCreate() = navigation.pushNew(Route.SpotifyCreate)
 
     fun backToDiscovery() = navigation.pop()
 }
@@ -268,6 +286,7 @@ private fun desktopContent(root: DesktopRoot) {
                 lastFmContent(child.component)
                 spotifyLink(child.spotify)
                 OutlinedButton(onClick = root::showSpotifyCatalog) { Text(desktopText("spotifyCatalog")) }
+                OutlinedButton(onClick = root::showSpotifyCreate) { Text(desktopText("spotifyCreate")) }
                 OutlinedButton(onClick = root::showSpotifyAppend) { Text(desktopText("spotifyAppend")) }
             }
 
@@ -279,6 +298,11 @@ private fun desktopContent(root: DesktopRoot) {
             is DesktopChild.Catalog -> {
                 OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("spotifyAppendBack")) }
                 spotifyCatalog(child.component)
+            }
+
+            is DesktopChild.Create -> {
+                OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("spotifyAppendBack")) }
+                spotifyCreate(child.component)
             }
 
             is DesktopChild.Recipes -> {
