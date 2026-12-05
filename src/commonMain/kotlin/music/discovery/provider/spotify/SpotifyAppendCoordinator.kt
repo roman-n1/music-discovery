@@ -68,6 +68,15 @@ internal class SpotifyAppendCoordinator(
         }
     }
 
+    /** Called only after a fresh grant for this exact target account is verified. */
+    suspend fun resumeAfterRefresh(target: PlaylistTarget): SpotifyExportStatus {
+        val id = target.jobId()
+        return when (val result = worker.recordSuccessfulRefresh(id)) {
+            AppendStep.RefreshRecorded -> runJob(id)
+            else -> result.publicStatus()
+        }
+    }
+
     private suspend fun runJob(job: AppendJobId): SpotifyExportStatus {
         repeat(MAX_WORKER_STEPS) {
             val status = worker.step(job).runStatus(job)

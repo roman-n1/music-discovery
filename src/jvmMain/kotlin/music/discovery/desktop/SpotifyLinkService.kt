@@ -63,11 +63,20 @@ internal class SpotifyLinkService(
 
     override suspend fun <T> useToken(
         unavailable: T,
+        mode: SpotifyTokenUse,
         operation: suspend (CredentialMaterial) -> T,
     ): T =
         mutex.withLock {
-            withGrant({ unavailable }) { grant, _ ->
-                if (now() < grant.expiresAt) operation(grant.tokens.access) else unavailable
+            withGrant({ unavailable }) { grant, retention ->
+                when (mode) {
+                    SpotifyTokenUse.Active -> {
+                        if (now() < grant.expiresAt) operation(grant.tokens.access) else unavailable
+                    }
+
+                    SpotifyTokenUse.ExplicitRefresh -> {
+                        refresh(grant, retention, { unavailable }) { operation(it.tokens.access) }
+                    }
+                }
             }
         }
 
@@ -95,27 +104,25 @@ internal class SpotifyLinkService(
 
     private suspend fun test(): SpotifyLinkStatus =
         withGrant({ it }) { grant, retention ->
-            if (now() >= grant.expiresAt) {
-                refreshAndVerify(grant, retention)
-            } else {
-                val checked = auth.verify(grant)
-                if (checked == SpotifyLinkStatus.Expired) refreshAndVerify(grant, retention) else checked
-            }
+            val checked = if (now() >= grant.expiresAt) SpotifyLinkStatus.Expired else auth.verify(grant)
+            if (checked == SpotifyLinkStatus.Expired) refresh(grant, retention, { it }, auth::verify) else checked
         }
 
-    private suspend fun refreshAndVerify(
+    private suspend fun <T> refresh(
         grant: SpotifyGrant,
         retention: SpotifyRetention,
-    ): SpotifyLinkStatus =
+        failure: (SpotifyLinkStatus) -> T,
+        onReady: suspend (SpotifyGrant) -> T,
+    ): T =
         when (val refreshed = auth.refresh(grant)) {
             is SpotifyAuthResult.Failed -> {
-                refreshed.reason
+                failure(refreshed.reason)
             }
 
             is SpotifyAuthResult.Granted -> {
                 refreshed.grant.use {
                     val saved = store(it, retention)
-                    if (saved == retention.status()) auth.verify(it) else saved
+                    if (saved == retention.status()) onReady(it) else failure(saved)
                 }
             }
         }
