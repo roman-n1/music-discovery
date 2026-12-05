@@ -8,6 +8,7 @@ import androidx.compose.material.OutlinedButton
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,12 +28,21 @@ private const val SHOW_INVALID_ROWS = 12
 @Composable
 internal fun spotifyAppend(component: SpotifyAppendComponent) {
     val snapshot by component.state.collectAsUiState()
+    val draft by component.draft.collectAsState()
     var playlist by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf("") }
     Text(desktopText("spotifyAppendIntro"))
     when (val page = snapshot.context) {
         is SpotifyAppendPage.Enter -> {
             page.error?.let { Text(it.message()) }
+            draft?.let { staged ->
+                Text(desktopText("spotifyDraftStatus", staged.title, staged.additions.size, staged.tracks.size))
+                if (staged.additions.isNotEmpty()) {
+                    OutlinedButton(onClick = { tracks = staged.additions.joinToString("\n") { it.value } }) {
+                        Text(staged.appendDraftLabel())
+                    }
+                }
+            }
             OutlinedTextField(
                 playlist,
                 { playlist = it },
@@ -194,4 +204,11 @@ private fun SpotifyProblem.message(): String =
         is SpotifyProblem.Throttled -> desktopText("spotifyAppendThrottled")
         SpotifyProblem.InvalidResponse, SpotifyProblem.ReadBudgetExceeded -> desktopText("spotifyAppendUnstable")
         SpotifyProblem.Unavailable -> desktopText("spotifyAppendUnavailable")
+    }
+
+private fun SpotifyAwardDraft.appendDraftLabel(): String =
+    if (unresolved == 0) {
+        desktopText("spotifyDraftLoad", additions.size)
+    } else {
+        desktopText("spotifyDraftLoadPartial", additions.size, unresolved)
     }

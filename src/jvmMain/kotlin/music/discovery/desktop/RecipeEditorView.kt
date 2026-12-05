@@ -45,18 +45,24 @@ internal data class RecipeRowView(
 private val open = RecipeControl(desktopText("recipeChoose"), EditorAction.Open)
 private val save = RecipeControl(desktopText("recipeSave"), EditorAction.Save)
 
-internal fun EditorPhase.toRecipeView(online: RecipeOnline): RecipeEditorView =
+internal fun EditorPhase.toRecipeView(
+    online: RecipeOnline,
+    canStageSpotify: Boolean = false,
+): RecipeEditorView =
     when (this) {
         is EditorPhase.Consent -> awardConsentView(request)
         is EditorPhase.Running -> inProgressView(work)
-        is EditorPhase.Ready -> content.toView(online)
+        is EditorPhase.Ready -> content.toView(online, canStageSpotify)
     }
 
-private fun EditorContent.toView(online: RecipeOnline): RecipeEditorView =
+private fun EditorContent.toView(
+    online: RecipeOnline,
+    canStageSpotify: Boolean,
+): RecipeEditorView =
     when (this) {
         EditorContent.Empty -> RecipeEditorView.Message(desktopText("recipeIntro"), archiveButtons(online))
         is EditorContent.Draft -> value.view(notice.message(), online)
-        is EditorContent.AwardPreview -> awardPreviewView(this)
+        is EditorContent.AwardPreview -> awardPreviewView(this, canStageSpotify)
         is EditorContent.AwardMessage -> noticeView(awardNoticeText(notice), previous, online)
         is EditorContent.Failed -> noticeView(problem.message(), previous, online)
     }

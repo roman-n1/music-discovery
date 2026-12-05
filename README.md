@@ -1,8 +1,9 @@
 # Music Discovery
 
 Music Discovery is an experimental online playlist generator, not a streaming player.
-Its first workflow uses public catalog data without an account or API key. It does not
-fetch Grammy data or connect to Last.fm or Spotify yet.
+The CSV workflow uses public catalog data without an account or API key.
+Last.fm and Spotify are optional Desktop integrations. The app does not collect Grammy
+nominations automatically; use an authorized archive.
 
 ## Review a CSV online
 
@@ -30,6 +31,31 @@ The CLI offers the same workflow for up to 25 accepted records per run, like Des
 ```sh
 ./gradlew --console=plain discoverCsv -PcsvInput=tracks.csv -PdiscoveryOutput=review.zip
 ```
+
+## Generate from an authorized nomination archive
+
+Open Recipes and import a local archive that you have permission to use. Select an edition,
+categories and grouping, then approve the Last.fm lookup separately. Only after the app
+verifies online evidence can it produce a reviewed ZIP. An incomplete result needs separate
+confirmation before exporting. The app does not certify the archive as the complete official
+Grammy list.
+
+Under Integrations you can add an optional Last.fm key or connect Spotify with your own public
+Spotify app client ID. On macOS you can keep access in Keychain. Otherwise, use the explicit
+session-only option. Room keeps only references to remembered secrets, not the secrets themselves.
+
+## Review an optional Spotify export
+
+From reviewed award results, prepare a group for Spotify. In Integrations, find each exact
+recording and keep the verified version. You can also look up a reviewed recording UUID or
+enter an ISRC separately. No Spotify lookup or playlist change happens simply by staging a group.
+
+Use your existing private Spotify playlist or separately request an empty unlisted playlist.
+Unlisted is not an access restriction: set the playlist to private in Spotify before appending.
+Load the verified group or paste confirmed Spotify track URIs. Preview the exact playlist and
+separately approve the append. The app preserves existing tracks and stops rather than
+repeating an uncertain write. See [provider gates](docs/PROVIDERS.md) for account requirements
+and what has not been tested live.
 
 ## Development: verify the synthetic fixture
 
