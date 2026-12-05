@@ -89,3 +89,7 @@ The Desktop recipe flow enters online consent before starting Last.fm, separates
 approval, and uses a new-file export. A worker test drops one screen waiter and attaches another
 without duplicating network work; a Room journal test restores approved inputs without queries
 until explicit resume. No live provider credentials were used.
+
+Desktop Spotify connection tests use synthetic grants and a fake vault with real Room. Reopening
+does not call the provider, an explicit test uses one refresh if expired, and session-only
+does not survive a service restart. Local disconnect is distinct from remote revocation.

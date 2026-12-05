@@ -276,3 +276,16 @@ observations cannot save a ZIP. A new-name export cannot overwrite an existing f
 
 These tests use approved synthetic archive fixtures and mocked Last.fm data. Actual source
 authorization, a real provider account, cross-provider options and live data use remain separate.
+
+### Spotify connection on Desktop
+
+The optional connection screen uses a user-supplied public app client ID and opens the system
+browser only after explicit authorization. It stores the resulting grant in the macOS Keychain
+or uses it until exit if explicitly chosen. Room contains only the reference; restoring the
+screen does not contact Spotify. Test verifies the profile and can refresh an expired access
+token once. Disconnect removes the local record only. A successful connection test does not
+prove playlist-write access and does not create or modify a playlist.
+
+The connection action is tested with fake authorization/profile/refresh and real Room metadata.
+PKCE loopback, token exchange and native Keychain are separate mocked or isolated tests.
+Actual Spotify developer app configuration and account permissions remain user-side gates.

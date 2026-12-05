@@ -55,6 +55,7 @@ fun main() =
             val discovery = remember { MetaBrainzClient(engine, USER_AGENT) }
             val lastFm = remember { desktopLastFm(window, engine) }
             val awardScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+            val spotify = remember { desktopSpotify(window, engine) }
             val root =
                 remember {
                     DesktopRoot(
@@ -63,6 +64,7 @@ fun main() =
                         discovery,
                         DesktopDraftStore(desktopDatabasePath()),
                         lastFm,
+                        spotify,
                         recipePorts(window, engine, lastFm, awardScope),
                     )
                 }
@@ -72,6 +74,7 @@ fun main() =
                     lifecycle.destroy()
                     awardScope.cancel()
                     lastFm.close()
+                    spotify.close()
                     discovery.close()
                     engine.close()
                 }
@@ -106,6 +109,20 @@ private fun recipePorts(
     return RecipePorts(DesktopRecipeArchiveFile(window), DesktopRecipeLibrary(path), online)
 }
 
+private fun desktopSpotify(
+    window: Component,
+    engine: HttpClientEngine,
+): SpotifyLinkService {
+    val storage = if (Platform.isMac()) KeyStorage.MacKeychain else KeyStorage.SessionOnly
+    return SpotifyLinkService(
+        desktopDatabasePath(),
+        MacKeychain(),
+        SpotifyClientIdDialog(window),
+        DesktopSpotifyAuth(engine),
+        storage,
+    )
+}
+
 @Serializable
 internal enum class Route { Discovery, Integrations, Recipes }
 
@@ -122,6 +139,7 @@ internal sealed interface DesktopChild {
 
     data class Integrations(
         val component: LastFmComponent,
+        val spotify: SpotifyLinkComponent,
     ) : DesktopChild
 
     data class Recipes(
@@ -135,6 +153,7 @@ internal class DesktopRoot(
     discovery: OpenDiscovery,
     drafts: DraftStore,
     lastFm: LastFmActions,
+    spotify: SpotifyActions,
     recipes: RecipePorts,
     now: () -> Instant = Instant::now,
 ) {
@@ -153,7 +172,9 @@ internal class DesktopRoot(
                 }
 
                 Route.Integrations -> {
-                    DesktopChild.Integrations(LastFmComponent(childContext, lastFm))
+                    val lastFmScreen = LastFmComponent(childContext, lastFm)
+                    val spotifyScreen = SpotifyLinkComponent(childContext, spotify)
+                    DesktopChild.Integrations(lastFmScreen, spotifyScreen)
                 }
 
                 Route.Recipes -> {
@@ -208,6 +229,7 @@ private fun desktopContent(root: DesktopRoot) {
             is DesktopChild.Integrations -> {
                 OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("backToDiscovery")) }
                 lastFmContent(child.component)
+                spotifyLink(child.spotify)
             }
 
             is DesktopChild.Recipes -> {
