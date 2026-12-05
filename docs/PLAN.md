@@ -150,3 +150,18 @@ authentication UI and map locked, missing and unavailable states separately.
 synthetic bytes: missing, add, read from a newly opened adapter, replace, delete, missing. The
 passphrase is generated for the temporary runner Keychain and is not a provider secret. Production
 connection UI and consent to a session-only fallback remain separate.
+
+### Last.fm album evidence adapter
+
+The mock-tested adapter reads an album via its exact MusicBrainz release ID and reconciles its
+reported title, artist, track positions and track count with the nominated edition. A wrong ID,
+missing rank or truncated result cannot become a successful album lookup. It keeps the Last.fm
+catalog URL for attribution and never invents a recording ID from a title. Last.fm's audience
+counts are not Spotify streams or cross-provider ranking evidence.
+
+The application-facing repository serializes reads within one credential session. It spaces requests
+at least one second apart, honors numeric Retry-After across album and track reads, and applies a
+one-minute hold when the provider signals rate limiting without a numeric delay. Operations are
+never automatically resubmitted. Only successful track observations are cached for five minutes
+in a bounded in-memory cache, never persisted. No actual credentials or calls were used for this
+increment, and the credentialed application workflow is not yet exposed.
