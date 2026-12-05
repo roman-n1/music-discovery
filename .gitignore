@@ -1,0 +1,10 @@
+.gradle/
+.kotlin/
+build/
+.idea/
+.env
+.env.*
+!.env.example
+local.properties
+*.jks
+*.p12

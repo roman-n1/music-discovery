@@ -12,6 +12,7 @@ Source of truth: [specification](../SPECIFICATION.md). Do not conflate fixture s
 | M5 | Out of MVP | Android/iOS compile and smoke, Web storage decision, additional providers. |
 
 ## Initial decisions
+
 Read [architecture and engineering rules](ARCHITECTURE.md) before choosing a boundary or lifecycle.
 
 - Shared domain in KMP commonMain; JVM-only filesystem and CLI in jvmMain. No placeholder Gradle modules. Introduce explicit dependency boundaries with real adapters; domain does not import transport, UI, or database APIs.
@@ -21,6 +22,7 @@ Read [architecture and engineering rules](ARCHITECTURE.md) before choosing a bou
 
 ## Evidence and blockers
 
+- See [acceptance trace](ACCEPTANCE.md). Verified with Gradle 9.8.2 + JDK 21: `ktlintCheck detekt jvmTest fixtureCli`; 8 tests passed, including the published Actron JVM transition; fixture produced 1 playlist with 4 entries.
 - Read both supplied source files in full. Inspected Actron beta.3 source, README, integration guide, absence policy, platform matrix, Decompose integration, and agent skills.
 - Public Maven Central served the pinned StateChart POM. No account-dependent data verified. See [providers](PROVIDERS.md).
-- Before claiming M1 green: verify wrapper, JVM tests, format, Detekt, CLI ZIP round-trip, and qualify eligible mutation coverage. Later target support and live providers remain unverified.
+- Mutation tooling and scope qualification remain open; no mutation score was measured. Hosted CI, Desktop GUI, later targets and live providers remain unverified.

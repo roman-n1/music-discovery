@@ -1,0 +1,119 @@
+package music.discovery
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+internal val recipeJson =
+    Json {
+        prettyPrint = true
+        encodeDefaults = true
+    }
+
+@Serializable
+private data class Manifest(
+    val schema: Int,
+    val status: String,
+    val recipe: Recipe,
+    val playlists: Int,
+    val playlistEntries: Int,
+    val uniqueRecordings: Int,
+    val nominations: Int,
+    val unresolved: Int,
+    val sha256: Map<String, String>,
+)
+
+fun exportZip(
+    plan: PlaylistPlan,
+    destination: Path,
+) {
+    val artifacts = linkedMapOf<String, ByteArray>()
+    plan.playlists.forEachIndexed { index, playlist ->
+        val slug =
+            playlist.title
+                .replace(Regex("[^\\p{L}\\p{N}-]+"), "-")
+                .trim('-')
+                .take(64)
+        val filename = "playlists/${(index + 1).toString().padStart(3, '0')}-${slug.ifEmpty { "playlist" }}.csv"
+        artifacts[filename] = csv(playlist).encodeToByteArray()
+    }
+    artifacts["report.json"] = recipeJson.encodeToString(plan).encodeToByteArray()
+    val status = if (plan.partial) "partial" else "complete"
+    artifacts["report.md"] =
+        buildString {
+            appendLine("# Music Discovery report ($status)")
+            appendLine()
+            appendLine("- Source: ${plan.recipe.edition.source} / ${plan.recipe.edition.id}")
+            appendLine("- Selected nominations: ${plan.decisions.size}")
+            appendLine("- Playlist entries: ${plan.entryCount}")
+            appendLine("- Unique tracks: ${plan.uniqueTrackCount}")
+            appendLine("- Unresolved nominations: ${plan.unresolvedCount}")
+            appendLine("- Stale categories: ${plan.staleCategories.joinToString { it.value }}")
+            appendLine()
+            plan.decisions.forEach { appendLine("- ${it.nomination.id}: ${it.outcome}: ${it.reason}") }
+        }.encodeToByteArray()
+    val manifest =
+        Manifest(
+            1,
+            status,
+            plan.recipe,
+            plan.playlists.size,
+            plan.entryCount,
+            plan.uniqueTrackCount,
+            plan.decisions.size,
+            plan.unresolvedCount,
+            artifacts.mapValues { (_, bytes) -> MessageDigest.getInstance("SHA-256").digest(bytes).toHexString() },
+        )
+    artifacts["manifest.json"] = recipeJson.encodeToString(manifest).encodeToByteArray()
+    atomicWrite(destination) { temporary ->
+        ZipOutputStream(Files.newOutputStream(temporary)).use { zip ->
+            artifacts.forEach { (name, bytes) ->
+                zip.putNextEntry(ZipEntry(name).apply { time = 0L })
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+    }
+}
+
+private const val CSV_SPECIAL = ",\"\r\n"
+
+internal fun csv(playlist: Playlist): String =
+    buildString {
+        append("title,artist,album\r\n")
+        playlist.tracks.forEach { track ->
+            val recording = track.recording
+            append(
+                listOf(recording.title, recording.artist, recording.album).joinToString(",") { value ->
+                    if (value.any { it in CSV_SPECIAL }) {
+                        "\"" + value.replace("\"", "\"\"") + "\""
+                    } else {
+                        value
+                    }
+                },
+            )
+            append("\r\n")
+        }
+    }
+
+internal fun atomicWrite(
+    destination: Path,
+    write: (Path) -> Unit,
+) {
+    val target = destination.toAbsolutePath()
+    val parent = requireNotNull(target.parent)
+    Files.createDirectories(parent)
+    val temporary = Files.createTempFile(parent, ".music-discovery-", ".tmp")
+    try {
+        write(temporary)
+        Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
+    } finally {
+        Files.deleteIfExists(temporary)
+    }
+}
