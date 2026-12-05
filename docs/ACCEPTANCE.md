@@ -13,3 +13,8 @@ This trace describes verified slices, not an MVP completion claim.
 | AC-07 | Statechart JVM compatibility transition, dedup/split properties, exclusion precedence. | Feature machine lifecycle, stale results, cancellation/retry/replay; mutation score not measured. |
 | AC-08 | CLI validates a versioned synthetic nomination archive and ranking observations, runs the engine, and produces a ZIP; partial output requires explicit opt-in. | Grammy → Last.fm → ZIP + mock Spotify; final authorized live checks. |
 | AC-09 | Fixture CLI and a packaged Desktop demo use the same generator and bundled input files. | Complete recipe editor, persistent jobs, and non-Linux platform validation. |
+
+The first user-facing CSV path is online without credentials. Its acceptance gate is explicit
+catalog lookup, confirmation before fetching counts, reporting of unmatched and unavailable rows,
+and reviewed export. Synthetic fixtures validate code and packaging but do not satisfy the
+live verification gate or constitute an offline product mode.
