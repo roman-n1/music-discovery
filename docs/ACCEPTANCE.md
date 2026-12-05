@@ -105,3 +105,9 @@ The user chooses the version; the second read must agree on the ISRC and URI and
 playability. The verified URI is available for separate append preview, without writing a
 playlist from the lookup. Mocked results include duplicate editions, substituted URI and
 unknown market evidence. No real account, credential or Spotify playlist was accessed.
+
+Creation is tested against synthetic Ktor responses and an actual temporary Room database with
+a reconnect between checks. A lost success reply does not lead to another POST; confirmed
+empty playlist IDs survive reopening. The Desktop test verifies neither review nor inspection
+creates a playlist before the separate approval. The provider visibility flag is not considered
+proof of access privacy. Actual Spotify creation was not performed.

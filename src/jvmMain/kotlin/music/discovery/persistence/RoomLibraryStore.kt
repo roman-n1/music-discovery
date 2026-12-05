@@ -8,6 +8,7 @@ import music.discovery.awards.AwardRunJournal
 import music.discovery.credential.ConnectionMetadata
 import music.discovery.provider.spotify.AppendGuard
 import music.discovery.provider.spotify.AppendJobStore
+import music.discovery.provider.spotify.CreatePlaylistJournal
 import music.discovery.recipeJson
 import java.nio.file.Files
 import java.nio.file.Path
@@ -21,6 +22,7 @@ internal class RoomLibraryStore(
     private val dao = database.library()
     val connections: ConnectionMetadata = RoomConnectionMetadata(database.connections())
     val appendJobs: AppendJobStore = RoomAppendJobs(database.spotifyAppendJobs())
+    val createJournal: CreatePlaylistJournal = RoomCreatePlaylistJournal(database.spotifyCreateJournal())
     val appendGuard: AppendGuard = FileAppendGuard(path)
     val awardJournal: AwardRunJournal = RoomAwardJournal(database.awardJournal())
 
@@ -50,8 +52,12 @@ internal fun openLibrary(path: Path): RoomLibraryStore {
     val database =
         Room
             .databaseBuilder<LibraryDatabase>(absolute.toString())
-            .addMigrations(LibraryMigrations.from1To2, LibraryMigrations.from2To3, LibraryMigrations.from3To4)
-            .setDriver(BundledSQLiteDriver())
+            .addMigrations(
+                LibraryMigrations.from1To2,
+                LibraryMigrations.from2To3,
+                LibraryMigrations.from3To4,
+                LibraryMigrations.from4To5,
+            ).setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
     return RoomLibraryStore(database, absolute)

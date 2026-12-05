@@ -81,6 +81,13 @@ internal class SpotifyWireClient(
 
     suspend fun track(uri: SpotifyTrackUri): SpotifyReply = get(listOf("tracks", uri.value.substringAfterLast(':')))
 
+    suspend fun createPlaylist(name: NewPlaylistName): SpotifyReply =
+        request(HttpMethod.Post, listOf("me", "playlists"), HttpStatusCode.Created) {
+            contentType(ContentType.Application.Json)
+            val body = SpotifyNewPlaylistBody(name.value, publicPlaylist = false, collaborative = false)
+            setBody(spotifyWireJson.encodeToString(body))
+        }
+
     override fun close() = client.close()
 
     private suspend fun get(
