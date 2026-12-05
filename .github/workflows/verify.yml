@@ -131,7 +131,7 @@ jobs:
     name: macOS temporary Keychain round trip
     needs: wrapper
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
@@ -156,3 +156,6 @@ jobs:
           security unlock-keychain -p "$test_passphrase" "$MUSIC_DISCOVERY_TEST_KEYCHAIN"
           unset test_passphrase
           ./gradlew --no-daemon --dependency-verification=strict keychainSmoke
+      - name: Build the native macOS Desktop distribution
+        if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon --dependency-verification=strict createDistributable
