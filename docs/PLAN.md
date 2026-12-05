@@ -45,23 +45,11 @@ Verification (JDK 21, checked-in Gradle wrapper, strict dependency verification)
 passed. JVM: 17 tests, zero failures/errors/skips. The archive demo generated one playlist with
 four entries: ranked tracks 2, 5 and 3 plus the separately nominated track 1.
 
-### M3 Desktop preview
+### M3 Desktop packaging baseline
 
-- `./gradlew run` opens the offline demo. Desktop previews and exports the same synthetic archive
-  as the CLI. Decompose owns the two routes and the Actron store owns preview/save transitions.
-- See [Desktop ADR](adr/0002-desktop-offline.md) and [mutation feasibility](MUTATION.md).
-- Linux packaging uses `createDistributable`; the Verify workflow launches that packaged binary
-  under a virtual X11 display. Local packaging is distinct from that hosted launch check.
-- Next: dynamic recipe editing with typed tri-state, persistent recipes and checkpoints in Room,
-  real fixture/category input selection, run history, cancellation/retry/recreation coverage, and
-  mocked Spotify reconciliation. Live integrations remain disabled.
-
-Local verification on Linux with JDK 21 and strict dependency verification:
-`./gradlew --no-daemon ktlintCheck detekt jvmTest fixtureCli validateSnapshot generateArchive createDistributable -Psnapshot=examples/synthetic-snapshot.json`.
-The 22 JVM tests passed with zero failures/errors/skips and the Linux distribution built.
-The production preview-machine test uses the bundled archive, requires a separate Save action,
-and reads the ZIP it creates. Local window startup could not be checked because the sandbox would
-not open an X11 socket; the hosted runner is the launch test, not a skipped check.
+The first Desktop build validated the Actron/Decompose integration and packaging using a synthetic
+test harness. That harness now runs only in tests. The production route is the online CSV workflow
+below; no synthetic input is bundled in the packaged app.
 
 ### Online first run without credentials
 
@@ -75,8 +63,7 @@ See [ADR 0005](adr/0005-credential-storage.md): OS credential storage for secret
 non-secret connection metadata. The base online path neither requires nor creates credentials.
 
 The first online increment implements the shared CSV parser, explicit recording selection and
-HTTP contracts for MusicBrainz and ListenBrainz. The providers are not yet connected to the
-Desktop or CLI entry points. No live check or mutation score is claimed for this increment.
+HTTP contracts for MusicBrainz and ListenBrainz. No live check or mutation score is claimed for this increment.
 
 ### CI lanes
 
@@ -95,5 +82,23 @@ a tracked gap in [the PIT baseline](MUTATION.md), not a lowered or advisory succ
 The local CSV is parsed before any HTTP request. The user authorizes field lookup, chooses each
 recording version (or skips), reviews evidence, then explicitly approves file output. A temporary
 service outage can be retried in the same session without losing previous choices; throttle or
-invalid responses stop without writing archives. No provider accounts are required. Desktop needs
-to wire the same selection/export flow next; this does not claim credential storage or Spotify.
+invalid responses stop without writing archives. No provider accounts are required.
+
+### Online Desktop entry point
+
+The default route is the online CSV flow. A Decompose-retained Actron store owns draft input,
+catalog consent, per-row identity review, counts consent and export review. A modal file adapter
+keeps parsing and saving outside Compose. The two providers use the same network contracts as CLI.
+Each external request belongs to an activation; cancellation keeps the current review position,
+and out-of-date results cannot advance a newer activation. A throttle blocks Retry until its
+minimum delay; failed lookups retain previous choices. The same reviewed report and writers are
+used by both hosts. The new-file policy publishes a complete file without replacing an existing
+target. If the destination filesystem cannot publish it atomically without replacement, it reports
+a save failure and keeps the review.
+
+Room recipes/job checkpoints, real native credential storage, and independently authorized live
+provider verification remain open. In-memory review is not claimed to survive process death.
+
+Linux/JDK 21 verification: `./gradlew --no-daemon --dependency-verification=strict
+ktlintCheck detekt jvmTest createDistributable` passed with 39 JVM tests. The shipped JAR contains
+no synthetic fixture or offline preview. Hosted CI separately checks packaged window launch.

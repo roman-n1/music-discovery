@@ -63,8 +63,8 @@ internal fun exportDiscovery(
         ).encodeToByteArray()
     val json = recipeJson.encodeToString(report).encodeToByteArray()
     when (format) {
-        DiscoveryFormat.Csv -> atomicWrite(output) { Files.write(it, csv) }
-        DiscoveryFormat.Json -> atomicWrite(output) { Files.write(it, json) }
+        DiscoveryFormat.Csv -> atomicWrite(output, OutputCollision.Reject) { Files.write(it, csv) }
+        DiscoveryFormat.Json -> atomicWrite(output, OutputCollision.Reject) { Files.write(it, json) }
         DiscoveryFormat.Zip -> writeDiscoveryZip(output, report, csv, json)
     }
 }
@@ -82,5 +82,5 @@ private fun writeDiscoveryZip(
         }
     val manifest = DiscoveryManifest(report.tracks.size, report.omitted.size, report.rejected.size, hashes)
     members["manifest.json"] = recipeJson.encodeToString(manifest).encodeToByteArray()
-    writeZip(output, members)
+    writeZip(output, members, OutputCollision.Reject)
 }

@@ -16,7 +16,6 @@ kotlin {
             implementation(libs.coroutines)
         }
         jvmMain {
-            resources.srcDir("examples")
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.ktor.java)
@@ -28,8 +27,11 @@ kotlin {
                 implementation(libs.coroutines.swing)
             }
         }
-        jvmTest.dependencies {
-            implementation(libs.kotlin.psi)
+        jvmTest {
+            resources.srcDir("examples")
+            dependencies {
+                implementation(libs.kotlin.psi)
+            }
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
