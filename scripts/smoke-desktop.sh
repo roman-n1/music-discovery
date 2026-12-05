@@ -4,6 +4,8 @@ set -euo pipefail
 
 app=build/compose/binaries/main/app/music-discovery/bin/music-discovery
 test -x "$app"
+# The packaged Ktor Java engine needs this JDK module even if the user never chooses a file.
+grep -E '(^|[[:space:]"])java[.]net[.]http([[:space:]"]|$)' "${app%/bin/*}/lib/runtime/release"
 log=$(mktemp)
 "$app" >"$log" 2>&1 &
 pid=$!

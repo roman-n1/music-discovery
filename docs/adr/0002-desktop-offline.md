@@ -1,6 +1,7 @@
-# 0002: Desktop offline workflow and durable work boundaries
+# 0002: Desktop fixture harness and durable work boundaries
 
-Status: accepted for the offline Desktop increment.
+Status: historical fixture design. [ADR 0004](0004-capability-levels.md) supersedes the offline
+product assumption. The fixture is now test-only; the durable work boundaries below still apply.
 
 ## Decision
 

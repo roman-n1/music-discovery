@@ -10,7 +10,7 @@ import java.nio.file.Path
 import java.time.Instant
 import kotlin.system.exitProcess
 
-private const val USER_AGENT = "MusicDiscovery/0.1 (https://github.com/roman-n1/music-discovery)"
+internal const val USER_AGENT = "MusicDiscovery/0.1 (https://github.com/roman-n1/music-discovery)"
 private const val MAX_CSV_BYTES = 8 * 1024 * 1024
 
 fun main(args: Array<String>) {

@@ -10,9 +10,9 @@ This trace describes verified slices, not an MVP completion claim.
 | AC-04 | Tests distinguish incomplete from observed zero; deterministic consensus, union and fallback; Last.fm mock preserves an observed zero. | User-approved partial selection and live evidence/edition validation. |
 | AC-05 | Split conservation and 100/100/50; Unicode and ZIP manifest checksums. | Soundiiz import compatibility and all export UI/workflows. |
 | AC-06 | Not implemented. | Mock Spotify recovery before any live writes. |
-| AC-07 | Statechart JVM compatibility transition, dedup/split properties, exclusion precedence. | Feature machine lifecycle, stale results, cancellation/retry/replay; mutation score not measured. |
+| AC-07 | Statechart JVM compatibility transition, dedup/split properties, exclusion precedence. | Replay, persisted recovery, and mutation score remain open. |
 | AC-08 | CLI validates a versioned synthetic nomination archive and ranking observations, runs the engine, and produces a ZIP; partial output requires explicit opt-in. | Grammy → Last.fm → ZIP + mock Spotify; final authorized live checks. |
-| AC-09 | Fixture CLI and a packaged Desktop demo use the same generator and bundled input files. | Complete recipe editor, persistent jobs, and non-Linux platform validation. |
+| AC-09 | CLI and Desktop use the same online CSV parsing, catalog, evidence and report contracts. | Complete recipe editor, persistent jobs, and non-Linux platform validation. |
 
 The first user-facing CSV path is online without credentials. Its acceptance gate is explicit
 catalog lookup, confirmation before fetching counts, reporting of unmatched and unavailable rows,
@@ -23,3 +23,11 @@ The online CLI now exercises real user decisions through its terminal entry poin
 providers: decline before lookup, select a recording version, retry unavailable counts without
 losing that selection, and approve writing a new CSV/JSON/ZIP. Failed evidence cannot
 be turned into a fabricated score or a successful export. This is not a live or Desktop test.
+
+
+The Desktop component test enters through the default Decompose route and dispatches the actions
+rendered by the same view as Compose, with fake providers and an actual ZIP output. It checks
+consent before either service, return from Integrations without losing the draft, no-candidate
+omission, one selected version, unavailable counts then retry, an observed zero and explicit
+save. A separate machine test covers throttled retry, activation cancellation and stale results.
+These are not tests of live service access or durable process recovery.

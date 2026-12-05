@@ -2,6 +2,7 @@ package music.discovery
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
@@ -77,8 +78,9 @@ fun exportZip(
 internal fun writeZip(
     destination: Path,
     artifacts: Map<String, ByteArray>,
+    collision: OutputCollision = OutputCollision.Replace,
 ) {
-    atomicWrite(destination) { temporary ->
+    atomicWrite(destination, collision) { temporary ->
         ZipOutputStream(Files.newOutputStream(temporary)).use { zip ->
             artifacts.forEach { (name, bytes) ->
                 zip.putNextEntry(ZipEntry(name).apply { time = 0L })
@@ -116,8 +118,11 @@ internal fun encodePlaylistCsv(records: List<List<String>>): String =
         }
     }
 
+internal enum class OutputCollision { Replace, Reject }
+
 internal fun atomicWrite(
     destination: Path,
+    collision: OutputCollision = OutputCollision.Replace,
     write: (Path) -> Unit,
 ) {
     val target = destination.toAbsolutePath()
@@ -126,8 +131,23 @@ internal fun atomicWrite(
     val temporary = Files.createTempFile(parent, ".music-discovery-", ".tmp")
     try {
         write(temporary)
-        Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
+        when (collision) {
+            OutputCollision.Replace -> Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
+            OutputCollision.Reject -> publishNewFile(target, temporary)
+        }
     } finally {
         Files.deleteIfExists(temporary)
+    }
+}
+
+// A same-directory hard link publishes a complete file and never replaces a concurrent writer.
+private fun publishNewFile(
+    target: Path,
+    temporary: Path,
+) {
+    try {
+        Files.createLink(target, temporary)
+    } catch (unsupported: UnsupportedOperationException) {
+        throw IOException("This filesystem cannot publish a new output safely", unsupported)
     }
 }
