@@ -307,7 +307,7 @@ private fun discoveryRoot(
         providers,
         drafts,
         LastFmActions { LastFmStatus.NotConfigured },
-        SpotifyActions { SpotifyLinkStatus.Missing },
+        SpotifyPorts(SpotifyActions { SpotifyLinkStatus.Missing }),
         RecipePorts(RecipeArchiveFile { RecipeLoad.Cancelled }, AbsentRecipeLibrary),
     )
 

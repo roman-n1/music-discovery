@@ -28,7 +28,7 @@ internal class SpotifyLinkService(
     override val storage: KeyStorage,
     private val now: () -> Long = { Instant.now().toEpochMilli() },
 ) : SpotifyActions,
-    SpotifyAppendAccess,
+    SpotifyTokenAccess,
     AutoCloseable {
     private val mutex = Mutex()
     private val session = LocalSecretSession()

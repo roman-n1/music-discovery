@@ -66,6 +66,21 @@ internal class SpotifyWireClient(
         }
     }
 
+    suspend fun searchExact(
+        isrc: ExactIsrc,
+        offset: Int,
+    ): SpotifyReply {
+        if (offset !in 0..SPOTIFY_SEARCH_MAX_OFFSET) return SpotifyReply.Denied(SpotifyProblem.ReadBudgetExceeded)
+        return get(listOf("search")) {
+            parameter("q", "isrc:${isrc.value}")
+            parameter("type", "track")
+            parameter("limit", SPOTIFY_SEARCH_LIMIT)
+            parameter("offset", offset)
+        }
+    }
+
+    suspend fun track(uri: SpotifyTrackUri): SpotifyReply = get(listOf("tracks", uri.value.substringAfterLast(':')))
+
     override fun close() = client.close()
 
     private suspend fun get(

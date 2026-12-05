@@ -18,7 +18,7 @@ import music.discovery.provider.spotify.previewAppend
 import java.io.IOException
 import java.nio.file.Path
 
-internal interface SpotifyAppendAccess {
+internal interface SpotifyTokenAccess {
     suspend fun <T> useToken(
         unavailable: T,
         operation: suspend (CredentialMaterial) -> T,
@@ -53,7 +53,7 @@ internal interface SpotifyAppendActions {
 
 internal class DesktopSpotifyAppend(
     private val path: Path,
-    private val access: SpotifyAppendAccess,
+    private val access: SpotifyTokenAccess,
     private val engine: HttpClientEngine,
 ) : SpotifyAppendActions {
     override suspend fun preview(input: AppendInput): SpotifyAppendPreviewResult =
