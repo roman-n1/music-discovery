@@ -5,7 +5,10 @@ import music.discovery.provider.spotify.AppendJob
 import music.discovery.provider.spotify.AppendJobId
 import music.discovery.provider.spotify.AppendJobRead
 import music.discovery.provider.spotify.AppendJobStore
+import music.discovery.provider.spotify.AppendPause
+import music.discovery.provider.spotify.BlockedReason
 import music.discovery.provider.spotify.PendingAppend
+import music.discovery.provider.spotify.RefreshBudget
 import music.discovery.provider.spotify.SPOTIFY_APPEND_LIMIT
 import music.discovery.recipeJson
 
@@ -17,6 +20,7 @@ internal class RoomAppendJobs(
         checkpoint: AppendCheckpoint,
     ): Boolean {
         require(checkpoint.confirmed == 0 && checkpoint.pending == PendingAppend.None)
+        require(checkpoint.pause == AppendPause.None && checkpoint.refreshBudget == RefreshBudget.Available)
         val room =
             SpotifyAppendRow(
                 id.value,
@@ -59,17 +63,34 @@ private fun SpotifyAppendRow.toJob(id: AppendJobId): AppendJobRead =
 
 private fun AppendCheckpoint.canAdvance(next: AppendCheckpoint): Boolean {
     if (target != next.target || baseline != next.baseline || additions != next.additions) return false
-    return when (val write = pending) {
+    return when {
+        refreshBudget != next.refreshBudget -> refreshed(next)
+        next.pause != AppendPause.None -> paused(next)
+        pause is AppendPause.Blocked -> false
+        else -> moveBatch(next)
+    }
+}
+
+private fun AppendCheckpoint.refreshed(next: AppendCheckpoint): Boolean =
+    refreshBudget == RefreshBudget.Available && next.refreshBudget == RefreshBudget.Exhausted &&
+        pause == AppendPause.Blocked(BlockedReason.RefreshRequired) &&
+        copy(pause = AppendPause.None, refreshBudget = RefreshBudget.Exhausted) == next
+
+private fun AppendCheckpoint.paused(next: AppendCheckpoint): Boolean {
+    if (lastConfirmedVersion != next.lastConfirmedVersion || confirmed != next.confirmed) return false
+    return next.pending == pending || (pending is PendingAppend.InDoubt && next.pending == PendingAppend.None)
+}
+
+private fun AppendCheckpoint.moveBatch(next: AppendCheckpoint): Boolean =
+    when (val work = pending) {
         PendingAppend.None -> {
-            val marked = next.pending
             val batch = minOf(additions.size - confirmed, SPOTIFY_APPEND_LIMIT)
-            batch > 0 && marked == PendingAppend.InDoubt(batch) && next.confirmed == confirmed &&
-                next.lastConfirmedVersion == lastConfirmedVersion
+            batch > 0 && next.pending == PendingAppend.InDoubt(batch) &&
+                next.confirmed == confirmed && next.lastConfirmedVersion == lastConfirmedVersion
         }
 
         is PendingAppend.InDoubt -> {
-            next.pending == PendingAppend.None && next.confirmed == confirmed + write.size &&
+            next.pending == PendingAppend.None && next.confirmed == confirmed + work.size &&
                 next.lastConfirmedVersion != lastConfirmedVersion
         }
     }
-}

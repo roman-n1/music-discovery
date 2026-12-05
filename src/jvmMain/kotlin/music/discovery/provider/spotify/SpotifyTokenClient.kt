@@ -58,12 +58,31 @@ internal class SpotifyTokenClient(
     suspend fun exchange(
         session: SpotifyPkce,
         code: CredentialMaterial,
+    ): SpotifyTokenResult = request(parameters(session, code), TokenRequest.Initial)
+
+    suspend fun refresh(
+        clientId: String,
+        refresh: CredentialMaterial,
+    ): SpotifyTokenResult {
+        if (!isSpotifyClientId(clientId)) return SpotifyTokenResult.InvalidResponse
+        val form =
+            Parameters.build {
+                append("grant_type", "refresh_token")
+                append("client_id", clientId)
+                append("refresh_token", refresh.withBytes { it.decodeToString() })
+            }
+        return request(form, TokenRequest.Refresh(refresh))
+    }
+
+    private suspend fun request(
+        form: Parameters,
+        context: TokenRequest,
     ): SpotifyTokenResult =
         try {
-            val reply = client.submitForm(TOKEN_ENDPOINT, parameters(session, code))
+            val reply = client.submitForm(TOKEN_ENDPOINT, form)
             when (reply.status) {
                 HttpStatusCode.OK -> {
-                    decode(reply.bodyAsText())
+                    decode(reply.bodyAsText(), context)
                 }
 
                 HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden -> {
@@ -93,36 +112,62 @@ private fun parameters(
         append("code_verifier", session.withVerifier { it.decodeToString() })
     }
 
-private fun decode(body: String): SpotifyTokenResult {
+private sealed interface TokenRequest {
+    data object Initial : TokenRequest
+
+    data class Refresh(
+        val previous: CredentialMaterial,
+    ) : TokenRequest
+}
+
+private fun decode(
+    body: String,
+    context: TokenRequest,
+): SpotifyTokenResult {
     val response =
         try {
             tokenJson.decodeFromString<TokenWire>(body)
         } catch (_: SerializationException) {
             return SpotifyTokenResult.InvalidResponse
         }
-    val scope =
-        response.scope
+    val fieldsValid = response.tokenType.equals("Bearer", ignoreCase = true)
+    return when {
+        !fieldsValid || response.access.isBlank() || response.expiresIn <= 0 -> SpotifyTokenResult.InvalidResponse
+        !response.hasScopes(context) -> SpotifyTokenResult.InsufficientScope
+        else -> response.result(context)
+    }
+}
+
+private fun TokenWire.hasScopes(context: TokenRequest): Boolean {
+    val scope = scope
+    return if (scope == null) {
+        context is TokenRequest.Refresh
+    } else {
+        scope
             .split(' ')
             .filter { it.isNotEmpty() }
             .toSet()
-    return when {
-        !response.tokenType.equals("Bearer", ignoreCase = true) -> {
-            SpotifyTokenResult.InvalidResponse
-        }
-
-        response.access.isBlank() || response.refresh.isBlank() || response.expiresIn <= 0 -> {
-            SpotifyTokenResult.InvalidResponse
-        }
-
-        !scope.containsAll(spotifyPrivateScopes) -> {
-            SpotifyTokenResult.InsufficientScope
-        }
-
-        else -> {
-            val tokens = SpotifyTokens(response.access.material(), response.refresh.material(), response.expiresIn)
-            SpotifyTokenResult.Granted(tokens)
-        }
+            .containsAll(spotifyPrivateScopes)
     }
+}
+
+private fun TokenWire.result(context: TokenRequest): SpotifyTokenResult {
+    val replacement =
+        when (context) {
+            TokenRequest.Initial -> {
+                refresh?.takeIf(String::isNotBlank)?.material()
+            }
+
+            is TokenRequest.Refresh -> {
+                val newToken = refresh
+                if (newToken == null) {
+                    context.previous.withBytes { CredentialMaterial(it) }
+                } else {
+                    newToken.takeIf(String::isNotBlank)?.material()
+                }
+            }
+        } ?: return SpotifyTokenResult.InvalidResponse
+    return SpotifyTokenResult.Granted(SpotifyTokens(access.material(), replacement, expiresIn))
 }
 
 private fun String.material(): CredentialMaterial {
@@ -137,8 +182,8 @@ private fun String.material(): CredentialMaterial {
 @Serializable
 private data class TokenWire(
     @SerialName("access_token") val access: String,
-    @SerialName("refresh_token") val refresh: String,
+    @SerialName("refresh_token") val refresh: String? = null,
     @SerialName("expires_in") val expiresIn: Long,
     @SerialName("token_type") val tokenType: String,
-    val scope: String,
+    val scope: String? = null,
 )

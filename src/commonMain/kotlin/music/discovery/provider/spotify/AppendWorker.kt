@@ -38,6 +38,14 @@ internal sealed interface AppendStep {
 
     data object LockUnavailable : AppendStep
 
+    data class Paused(
+        val reason: AppendPause,
+    ) : AppendStep
+
+    data object RefreshNotAllowed : AppendStep
+
+    data object RefreshRecorded : AppendStep
+
     data class Observed(
         val decision: AppendDecision,
     ) : AppendStep
@@ -52,6 +60,11 @@ internal class AppendWorker(
     private val jobs: AppendJobStore,
     private val transport: AppendTransport,
     private val guard: AppendGuard,
+    private val epochMillis: () -> Long = {
+        kotlin.time.Clock.System
+            .now()
+            .toEpochMilliseconds()
+    },
 ) {
     suspend fun step(id: AppendJobId): AppendStep =
         guard.exclusively {
@@ -62,27 +75,57 @@ internal class AppendWorker(
             }
         }
 
-    private suspend fun work(job: AppendJob): AppendStep {
-        val target = job.checkpoint.target
-        val decision = decideAppend(job.checkpoint, transport.read(target))
-        return when (decision) {
-            is AppendDecision.PersistBeforePost -> {
-                send(job, decision)
-            }
-
-            is AppendDecision.PersistConfirmed -> {
-                if (jobs.advance(job, decision.checkpoint)) {
-                    AppendStep.Observed(decision)
-                } else {
-                    AppendStep.ChangedByAnotherWorker
-                }
-            }
-
-            else -> {
-                AppendStep.Observed(decision)
+    /** The caller has successfully obtained a refreshed token for this job, not merely requested one. */
+    suspend fun recordSuccessfulRefresh(id: AppendJobId): AppendStep =
+        guard.exclusively {
+            when (val stored = jobs.get(id)) {
+                AppendJobRead.Missing -> AppendStep.MissingJob
+                AppendJobRead.Invalid -> AppendStep.InvalidJob
+                is AppendJobRead.Found -> recordRefresh(stored.job)
             }
         }
+
+    private suspend fun recordRefresh(job: AppendJob): AppendStep {
+        val checkpoint = job.checkpoint
+        val awaiting = AppendPause.Blocked(BlockedReason.RefreshRequired)
+        if (checkpoint.pause != awaiting || checkpoint.refreshBudget != RefreshBudget.Available) {
+            return AppendStep.RefreshNotAllowed
+        }
+        val updated = checkpoint.copy(pause = AppendPause.None, refreshBudget = RefreshBudget.Exhausted)
+        return persist(job, updated, AppendStep.RefreshRecorded)
     }
+
+    private suspend fun work(job: AppendJob): AppendStep {
+        val checkpoint = job.checkpoint
+        val pause = checkpoint.pause
+        if (pause is AppendPause.Blocked || (pause is AppendPause.WaitUntil && epochMillis() < pause.epochMillis)) {
+            return AppendStep.Paused(pause)
+        }
+        val active = checkpoint.copy(pause = AppendPause.None)
+        val decision = decideAppend(active, transport.read(active.target))
+        return when (decision) {
+            is AppendDecision.PersistBeforePost -> send(job, decision)
+            is AppendDecision.PersistConfirmed -> persist(job, decision.checkpoint, AppendStep.Observed(decision))
+            is AppendDecision.ProviderBlocked -> pause(job, decision.reason, job.checkpoint.pending)
+            else -> AppendStep.Observed(decision)
+        }
+    }
+
+    private suspend fun pause(
+        job: AppendJob,
+        reason: SpotifyProblem,
+        pending: PendingAppend,
+    ): AppendStep {
+        val pause = reason.pause(epochMillis(), job.checkpoint.refreshBudget)
+        val updated = job.checkpoint.copy(pending = pending, pause = pause)
+        return persist(job, updated, AppendStep.Paused(pause))
+    }
+
+    private suspend fun persist(
+        job: AppendJob,
+        next: AppendCheckpoint,
+        whenSaved: AppendStep,
+    ): AppendStep = if (jobs.advance(job, next)) whenSaved else AppendStep.ChangedByAnotherWorker
 
     private suspend fun send(
         job: AppendJob,
@@ -92,6 +135,11 @@ internal class AppendWorker(
         if (!jobs.advance(job, decision.checkpoint)) return AppendStep.ChangedByAnotherWorker
         currentCoroutineContext().ensureActive()
         val receipt = transport.post(job.checkpoint.target, decision.uris)
-        return AppendStep.AwaitingReadBack(receipt)
+        return if (receipt is WriteReceipt.Rejected) {
+            val armed = AppendJob(job.id, job.revision + 1, decision.checkpoint)
+            pause(armed, receipt.reason, PendingAppend.None)
+        } else {
+            AppendStep.AwaitingReadBack(receipt)
+        }
     }
 }

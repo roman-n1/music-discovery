@@ -57,6 +57,32 @@ class SpotifyTokenClientTest {
         }
 
     @Test
+    fun refreshUsesThePublicClientAndRetainsPriorRefreshTokenWhenOmitted() =
+        runTest {
+            val engine =
+                MockEngine { call ->
+                    val body = assertIs<OutgoingContent.ByteArrayContent>(call.body)
+                    val form = parseQueryString(body.bytes().decodeToString())
+                    assertEquals("refresh_token", form["grant_type"])
+                    assertEquals(REFRESH, form["refresh_token"])
+                    assertEquals(CLIENT, form["client_id"])
+                    assertNull(form["client_secret"])
+                    assertNull(form["code_verifier"])
+                    respond("""{"access_token":"$ACCESS","token_type":"Bearer","expires_in":3600}""")
+                }
+            engine.use {
+                SpotifyTokenClient(engine).use { client ->
+                    CredentialMaterial(REFRESH.encodeToByteArray()).use { old ->
+                        val result = assertIs<SpotifyTokenResult.Granted>(client.refresh(CLIENT, old))
+                        result.tokens.use { returned ->
+                            assertEquals(REFRESH, returned.refresh.withBytes { it.decodeToString() })
+                        }
+                    }
+                }
+            }
+        }
+
+    @Test
     fun missingScopeAndOAuthRejectionAreDifferentAndAreNotRetried() =
         runTest {
             var calls = 0

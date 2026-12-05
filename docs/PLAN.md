@@ -239,3 +239,14 @@ saving until the user explicitly resolves stale IDs. The archive itself is not p
 
 This slice edits settings only, not an offline generation route. Live Last.fm-backed generation,
 complete provider controls, and real Grammy-source authorization remain separate.
+
+### Durable Spotify retry gates
+
+Explicit provider rejections and ambiguous writes differ. A definitive write rejection records a
+durable pause without leaving a false uncertain write; a failed read never clears an existing
+uncertain POST. Numeric Retry-After becomes an absolute deadline and makes early worker steps
+no-ops, including after a database reopen. A quota/permission stop has no assumed retry date.
+A successful token refresh can be recorded once, and a subsequent authentication rejection
+requires reauthorization. The PKCE token client is tested with a mock refresh response, including
+the case where the provider does not issue a replacement refresh token. No retries are scheduled
+or issued automatically without a worker step and no actual account is involved.

@@ -76,3 +76,7 @@ Desktop award recipe coverage: category inclusion updates real tri-state selecti
 saving use the retained machine, and Room restores the active recipe. Importing a second synthetic
 edition surfaces its stale exclusion and prevents overwrite until explicitly removed. This is not
 proof of a live Grammy fetch or Last.fm generation.
+
+Room-backed retry checks distinguish a definitive POST rejection from a rejected read during
+an uncertain operation, honor a stored Retry-After across reopen, and preserve the one-refresh
+budget. The token refresh form is verified with mocks; live refresh and user approval remain untested.
