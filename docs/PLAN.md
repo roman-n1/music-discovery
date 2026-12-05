@@ -191,3 +191,38 @@ JVM simulations round-trip the checkpoint and prove 347 items plan as 100/100/10
 the second acknowledgement is lost. Partial pages, version changes, account changes and
 unrelated edits do not authorize writes. Still open: transactional Room worker, real/sandboxed
 transport, bounded safe retry and refresh, creation recovery, PKCE and live permission gates.
+
+### Durable Spotify append checkpoints
+
+A v3 Room migration adds one append job per account and playlist. Each transition compares
+the stored revision and preserves the approved baseline and additions. The worker takes an OS
+file lock plus an in-process guard across read, durable in-doubt reservation and one POST. If
+locking is unavailable it refuses to post. It cannot create/delete a playlist and neither
+acknowledgement nor cancellation permits replay; a later stable read is required. The lock
+serializes this app's workers, not external Spotify clients editing the same playlist.
+
+JVM tests close and reopen Room with a fake remote, reject stale revisions, exclude another
+worker while a post is outstanding, and confirm a late commit without sending it twice.
+Spotify transport/authentication and actual provider permissions remain separate.
+
+### Spotify public-client authorization boundary
+
+The JVM creates independent random verifier and state values, uses S256, and binds a short-lived
+HTTP listener on an ephemeral port at the explicit loopback IP. The callback requires the exact
+route, correct state and a single delivery. It never displays or logs the code. Token exchange
+submits the verifier to the fixed Spotify accounts host, without a client secret or redirects,
+and checks the private playlist scopes before returning short-lived credential material.
+
+Unit tests cover the RFC challenge vector, duplicate/unknown state, one-shot callback over
+loopback and the real request shape against mocked token responses. Browser launch, stored
+Spotify connection, token refresh and real access remain separate. No accounts were used.
+
+### Spotify append contract through Room and mock HTTP
+
+The append transport uses the immutable `account_id` from `/me`, not the mutable display ID.
+It checks playlist snapshots around complete fixed-host pagination, rejects local, relinked,
+missing or non-track rows, and never follows a redirect or a returned pagination URL. The HTTP
+adapter distinguishes quota, throttling, authentication, permission and ambiguous write outcomes.
+A Room-and-MockEngine integration test runs 347 tracks through four POSTs after losing a successful
+second reply and reopening the database. No real token, remote playlist or write was used.
+The UI, durable handling of known rejections, refresh and live access remain open.

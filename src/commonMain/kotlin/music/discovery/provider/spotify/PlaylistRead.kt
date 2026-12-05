@@ -13,6 +13,12 @@ internal sealed interface PlaylistRead {
         val items: List<SpotifyTrackUri>,
     ) : PlaylistRead
 
+    data class Blocked(
+        val reason: SpotifyProblem,
+    ) : PlaylistRead
+
+    data object WrongAccount : PlaylistRead
+
     data object Incomplete : PlaylistRead
 
     data object ChangedDuringRead : PlaylistRead

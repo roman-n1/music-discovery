@@ -132,7 +132,7 @@ tasks.register<JavaExec>("generateArchive") {
 compose.desktop.application {
     mainClass = "music.discovery.desktop.DesktopKt"
     nativeDistributions {
-        modules("java.net.http")
+        modules("java.net.http", "jdk.httpserver")
     }
 }
 
