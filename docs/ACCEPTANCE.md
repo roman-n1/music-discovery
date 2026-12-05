@@ -53,3 +53,8 @@ Desktop Last.fm connection tests execute the retained machine and real Room meta
 fake key vault and probe. Saving and reopening send no requests; only Test exercises the probe;
 session-only never writes to the vault; local disconnect clears the persisted reference.
 Native macOS storage is tested separately against a temporary isolated Keychain, not real keys.
+
+AC-06 partial evidence: the pure append safety tests serialize checkpoints across an uncertain
+write and verify a 347-item simulation concludes with exact multiplicity and order. An unchanged
+prefix after timeout, a wrong account, partial pages and an inconsistent snapshot never yield
+another POST instruction. No transport or live account is exercised by this test.

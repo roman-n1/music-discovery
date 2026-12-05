@@ -9,7 +9,7 @@ supersedes its offline product assumptions. Do not conflate fixture support with
 | M1 | In progress | Common ranking, identity, grouping and recipe contracts; synthetic fixture → JVM CLI → auditable ZIP; tests. |
 | M2 | In progress | Permission-reviewed Grammy snapshots and versioned parser; Last.fm contract/caching/rate limiting; live verification separately. |
 | M3 | In progress | Desktop Compose + Decompose ChildStack + Actron retained screen machines; Room KMP recipes, job checkpoints and migration tests. |
-| M4 | Not started | Verified Spotify scopes and endpoints, mock export with reconcile/restart, explicit authorized account smoke. |
+| M4 | In progress | Verified Spotify scopes and endpoints, mock export with reconcile/restart, explicit authorized account smoke. |
 | M5 | Out of MVP | Android/iOS compile and smoke, Web storage decision, additional providers. |
 
 ## Initial decisions
@@ -178,3 +178,16 @@ Removing the key is local only; a locked Keychain does not masquerade as a succe
 The connection does not switch on an album generation workflow. That still requires verified
 recipe/job boundaries and an authorized account smoke. Ordinary CI supplies only synthetic keys
 and fake provider outcomes, including restart and explicit session-only behavior.
+
+### Spotify append-only recovery model
+
+[ADR 0003](adr/0003-spotify-recovery.md) bounds each write to 100 URIs and each recovery page to
+50. Pure decisions require the authorized account and playlist, complete pagination, stable
+snapshot before and after reading, and exact ordered contents including existing duplicates.
+They tell the caller to persist an in-doubt batch before posting. If read-back shows only the
+previous prefix, the decision waits; lack of observed commit cannot authorize a second POST.
+
+JVM simulations round-trip the checkpoint and prove 347 items plan as 100/100/100/47 even when
+the second acknowledgement is lost. Partial pages, version changes, account changes and
+unrelated edits do not authorize writes. Still open: transactional Room worker, real/sandboxed
+transport, bounded safe retry and refresh, creation recovery, PKCE and live permission gates.
