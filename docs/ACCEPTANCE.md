@@ -18,3 +18,8 @@ The first user-facing CSV path is online without credentials. Its acceptance gat
 catalog lookup, confirmation before fetching counts, reporting of unmatched and unavailable rows,
 and reviewed export. Synthetic fixtures validate code and packaging but do not satisfy the
 live verification gate or constitute an offline product mode.
+
+The online CLI now exercises real user decisions through its terminal entry point with fake
+providers: decline before lookup, select a recording version, retry unavailable counts without
+losing that selection, and approve writing a new CSV/JSON/ZIP. Failed evidence cannot
+be turned into a fabricated score or a successful export. This is not a live or Desktop test.

@@ -82,6 +82,13 @@ jobs:
         run: >-
           ./gradlew --no-daemon --dependency-verification=strict
           fixtureCli validateSnapshot generateArchive -Psnapshot=examples/synthetic-snapshot.json
+      - name: Run the online CLI without consenting to network requests
+        shell: bash
+        run: |
+          printf 'no\n' | ./gradlew --no-daemon --console=plain --dependency-verification=strict discoverCsv \
+            -PcsvInput=examples/local-playlist.csv -PdiscoveryOutput=build/declined-online.zip | tee build/online-cli-smoke.log
+          grep -F 'Send accepted titles, artists and any album names to MusicBrainz?' build/online-cli-smoke.log
+          test ! -e build/declined-online.zip
       - name: Verify archive manifests and expected playlist
         run: python3 scripts/verify-fixture-archives.py build/discovery.zip build/archive-discovery.zip
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -19,6 +19,7 @@ kotlin {
             resources.srcDir("examples")
             dependencies {
                 implementation(compose.desktop.currentOs)
+                implementation(libs.ktor.java)
                 implementation(libs.compose.material)
                 implementation(libs.actron.compose)
                 implementation(libs.actron.decompose)
@@ -111,4 +112,20 @@ tasks.register<JavaExec>("generateArchive") {
 
 compose.desktop.application {
     mainClass = "music.discovery.desktop.DesktopKt"
+}
+
+tasks.register<JavaExec>("discoverCsv") {
+    group = "application"
+    description = "Review online recording matches and export a CSV, JSON or ZIP"
+    val compilation =
+        kotlin.targets
+            .getByName("jvm")
+            .compilations
+            .getByName("main")
+    dependsOn(compilation.compileTaskProvider)
+    classpath = files(compilation.output.allOutputs, configurations.getByName("jvmRuntimeClasspath"))
+    mainClass.set("music.discovery.DiscoveryCliKt")
+    standardInput = System.`in`
+    providers.gradleProperty("csvInput").orNull?.let { args(it) }
+    providers.gradleProperty("discoveryOutput").orNull?.let { args(it) }
 }
