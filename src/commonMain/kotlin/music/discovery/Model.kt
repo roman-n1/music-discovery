@@ -103,11 +103,28 @@ data class Edition(
 )
 
 @Serializable
+sealed interface AlbumCredit {
+    @Serializable
+    data object Undeclared : AlbumCredit
+
+    @Serializable
+    data class Declared(
+        val title: String,
+        val artist: String,
+    ) : AlbumCredit {
+        init {
+            require(title.isNotBlank() && artist.isNotBlank())
+        }
+    }
+}
+
+@Serializable
 sealed interface Entry {
     @Serializable
     data class Album(
         val release: ReleaseId,
         val tracklist: List<Recording>,
+        val credit: AlbumCredit = AlbumCredit.Undeclared,
     ) : Entry {
         init {
             require(tracklist.map(Recording::id).distinct().size == tracklist.size)
@@ -176,11 +193,27 @@ data class Metric(
 )
 
 @Serializable
+sealed interface ObservationSource {
+    @Serializable
+    data object Undeclared : ObservationSource
+
+    @Serializable
+    data class ProviderLink(
+        val url: String,
+    ) : ObservationSource {
+        init {
+            require(url.startsWith("https://"))
+        }
+    }
+}
+
+@Serializable
 data class Observation(
     val metric: Metric,
     val recording: RecordingId,
     val value: Long,
     val observedAt: String,
+    val source: ObservationSource = ObservationSource.Undeclared,
 ) {
     init {
         require(value >= 0)

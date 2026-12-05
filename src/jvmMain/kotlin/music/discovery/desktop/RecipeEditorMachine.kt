@@ -3,7 +3,10 @@ package music.discovery.desktop
 import actron.core.Action
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
+import actron.statechart.machine.ScreenStateBuilder
 import actron.statechart.machine.screenMachine
+import music.discovery.PlaylistPlan
+import java.util.UUID
 
 internal enum class RecipeNotice { Imported, Saved, Edited }
 
@@ -15,6 +18,17 @@ internal sealed interface EditorContent {
         val notice: RecipeNotice,
     ) : EditorContent
 
+    data class AwardPreview(
+        val plan: PlaylistPlan,
+        val previous: EditorContent,
+        val export: FileOutcome = FileOutcome.NoSelection,
+    ) : EditorContent
+
+    data class AwardMessage(
+        val notice: AwardNotice,
+        val previous: EditorContent,
+    ) : EditorContent
+
     data class Failed(
         val problem: RecipeProblem,
         val previous: EditorContent,
@@ -23,6 +37,16 @@ internal sealed interface EditorContent {
 
 internal sealed interface RecipeWork {
     data object Open : RecipeWork
+
+    data class Award(
+        val request: AwardRequest,
+    ) : RecipeWork
+
+    data object CancelAward : RecipeWork
+
+    data class SaveZip(
+        val review: EditorContent.AwardPreview,
+    ) : RecipeWork
 
     data class Save(
         val draft: RecipeDraft,
@@ -34,9 +58,15 @@ internal sealed interface EditorPhase {
         val content: EditorContent = EditorContent.Empty,
     ) : EditorPhase
 
+    data class Consent(
+        val request: AwardRequest,
+        val previous: EditorContent,
+    ) : EditorPhase
+
     data class Running(
         val work: RecipeWork,
         val previous: EditorContent,
+        val id: UUID = UUID.randomUUID(),
     ) : EditorPhase
 }
 
@@ -46,6 +76,7 @@ internal sealed interface EditorAction : Action {
     data object Save : EditorAction
 
     data class Completed(
+        val id: UUID,
         val content: EditorContent,
     ) : EditorAction
 }
@@ -53,12 +84,14 @@ internal sealed interface EditorAction : Action {
 internal fun recipeEditorMachine(
     file: RecipeArchiveFile,
     library: RecipeLibrary,
+    online: RecipeOnline = RecipeOnline.Disabled,
 ) = screenMachine<EditorPhase, Action, Nothing>(
     id = DefinitionId("desktop-award-recipes"),
     version = DefinitionVersion("1"),
     initial = EditorPhase.Ready(),
 ) {
     state<EditorPhase.Ready> {
+        awardActions(online)
         on<EditorAction.Open> {
             target { EditorPhase.Running(RecipeWork.Open, (state as EditorPhase.Ready).content.activeContent()) }
         }
@@ -77,6 +110,17 @@ internal fun recipeEditorMachine(
             }
         }
     }
+    state<EditorPhase.Consent> {
+        on<AwardAction.Approve> {
+            target {
+                val consent = state as EditorPhase.Consent
+                EditorPhase.Running(RecipeWork.Award(consent.request), consent.previous)
+            }
+        }
+        on<AwardAction.Back> {
+            target { EditorPhase.Ready((state as EditorPhase.Consent).previous) }
+        }
+    }
     state<EditorPhase.Running> {
         onEnter {
             val current = state as EditorPhase.Running
@@ -84,18 +128,57 @@ internal fun recipeEditorMachine(
                 when (val work = current.work) {
                     RecipeWork.Open -> openArchive(file, library, current.previous)
                     is RecipeWork.Save -> persistRecipe(library, work.draft)
+                    else -> online.runAward(work, current.previous)
                 }
-            dispatch(EditorAction.Completed(result))
+            dispatch(EditorAction.Completed(current.id, result))
         }
         on<EditorAction.Completed> {
+            guard { action -> (state as EditorPhase.Running).id == action.id }
             target { action -> EditorPhase.Ready(action.content) }
         }
+        on<AwardAction.Cancel> {
+            guard { (state as EditorPhase.Running).work is RecipeWork.Award }
+            target { EditorPhase.Running(RecipeWork.CancelAward, (state as EditorPhase.Running).previous) }
+        }
+    }
+}
+
+private fun ScreenStateBuilder<EditorPhase, Action, Nothing>.awardActions(online: RecipeOnline) {
+    on<AwardAction.Prepare> {
+        guard { online is RecipeOnline.Available && (state as EditorPhase.Ready).content.savable() }
+        target {
+            val previous = (state as EditorPhase.Ready).content.activeContent()
+            EditorPhase.Consent(AwardRequest.New(previous.requireDraft().proposal()), previous)
+        }
+    }
+    on<AwardAction.Resume> {
+        guard { online is RecipeOnline.Available }
+        target { EditorPhase.Consent(AwardRequest.Resume, (state as EditorPhase.Ready).content.activeContent()) }
+    }
+    on<AwardAction.Save> {
+        guard { (state as EditorPhase.Ready).content.exportable(partial = false) }
+        target {
+            val content = (state as EditorPhase.Ready).content.preview()
+            EditorPhase.Running(RecipeWork.SaveZip(content), content)
+        }
+    }
+    on<AwardAction.SavePartial> {
+        guard { (state as EditorPhase.Ready).content.exportable(partial = true) }
+        target {
+            val content = (state as EditorPhase.Ready).content.preview()
+            EditorPhase.Running(RecipeWork.SaveZip(content), content)
+        }
+    }
+    on<AwardAction.Back> {
+        guard { (state as EditorPhase.Ready).content is EditorContent.AwardPreview }
+        target { EditorPhase.Ready((state as EditorPhase.Ready).content.preview().previous) }
     }
 }
 
 private fun EditorContent.activeContent(): EditorContent =
     when (this) {
         is EditorContent.Failed -> previous
+        is EditorContent.AwardMessage -> previous
         else -> this
     }
 

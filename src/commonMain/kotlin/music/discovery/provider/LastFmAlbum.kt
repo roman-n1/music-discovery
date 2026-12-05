@@ -13,7 +13,7 @@ internal data class LastFmAlbumRequest(
     val expectedTrackCount: Int,
 ) {
     init {
-        require(releaseMbid.matches(mbidPattern))
+        require(validLastFmMbid(releaseMbid))
         require(expectedTrackCount > 0)
         require(title.isNotBlank() && artist.isNotBlank())
     }
@@ -77,6 +77,8 @@ private fun WireAlbumTrack.toTrack(): LastFmAlbumTrack? {
         null
     }
 }
+
+internal fun validLastFmMbid(value: String): Boolean = mbidPattern.matches(value)
 
 private val mbidPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 private val albumJson = Json { ignoreUnknownKeys = true }

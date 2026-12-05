@@ -34,8 +34,13 @@ import com.arkivanov.essenty.lifecycle.resume
 import com.sun.jna.Platform
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.java.Java
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.serialization.Serializable
 import music.discovery.USER_AGENT
+import music.discovery.awards.AwardRunWorker
 import music.discovery.credential.MacKeychain
 import music.discovery.provider.MetaBrainzClient
 import music.discovery.provider.OpenDiscovery
@@ -49,6 +54,7 @@ fun main() =
             val engine = remember { Java.create() }
             val discovery = remember { MetaBrainzClient(engine, USER_AGENT) }
             val lastFm = remember { desktopLastFm(window, engine) }
+            val awardScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
             val root =
                 remember {
                     DesktopRoot(
@@ -57,13 +63,14 @@ fun main() =
                         discovery,
                         DesktopDraftStore(desktopDatabasePath()),
                         lastFm,
-                        RecipePorts(DesktopRecipeArchiveFile(window), DesktopRecipeLibrary(desktopDatabasePath())),
+                        recipePorts(window, engine, lastFm, awardScope),
                     )
                 }
             DisposableEffect(root) {
                 lifecycle.resume()
                 onDispose {
                     lifecycle.destroy()
+                    awardScope.cancel()
                     lastFm.close()
                     discovery.close()
                     engine.close()
@@ -87,12 +94,25 @@ private fun desktopLastFm(
     )
 }
 
+private fun recipePorts(
+    window: Component,
+    engine: HttpClientEngine,
+    lastFm: LastFmConnections,
+    scope: CoroutineScope,
+): RecipePorts {
+    val path = desktopDatabasePath()
+    val worker = AwardRunWorker(scope, DesktopAwardJournal(path), DesktopAwardPlanProvider(lastFm, engine))
+    val online = RecipeOnline.Available(worker, DesktopAwardZipFile(window))
+    return RecipePorts(DesktopRecipeArchiveFile(window), DesktopRecipeLibrary(path), online)
+}
+
 @Serializable
 internal enum class Route { Discovery, Integrations, Recipes }
 
 internal data class RecipePorts(
     val file: RecipeArchiveFile,
     val library: RecipeLibrary,
+    val online: RecipeOnline = RecipeOnline.Disabled,
 )
 
 internal sealed interface DesktopChild {
@@ -137,7 +157,8 @@ internal class DesktopRoot(
                 }
 
                 Route.Recipes -> {
-                    DesktopChild.Recipes(RecipeEditorComponent(childContext, recipes.file, recipes.library))
+                    val editor = RecipeEditorComponent(childContext, recipes.file, recipes.library, recipes.online)
+                    DesktopChild.Recipes(editor)
                 }
             }
         }

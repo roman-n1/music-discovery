@@ -1,0 +1,102 @@
+package music.discovery.desktop
+
+import music.discovery.Observation
+import music.discovery.ObservationSource
+import music.discovery.Outcome
+
+private const val MAX_TRACK_PREVIEW = 80
+private const val MAX_ISSUE_PREVIEW = 10
+
+internal fun awardConsentView(request: AwardRequest): RecipeEditorView.Message {
+    val key =
+        when (request) {
+            is AwardRequest.New -> "awardConsent"
+            AwardRequest.Resume -> "awardConsentResume"
+        }
+    return RecipeEditorView.Message(
+        desktopText(key),
+        listOf(
+            RecipeControl(desktopText("awardApprove"), AwardAction.Approve),
+            RecipeControl(desktopText("awardBack"), AwardAction.Back),
+        ),
+    )
+}
+
+internal fun inProgressView(work: RecipeWork): RecipeEditorView.Message =
+    when (work) {
+        is RecipeWork.Award -> {
+            RecipeEditorView.Message(
+                desktopText("awardWorking"),
+                listOf(RecipeControl(desktopText("awardCancel"), AwardAction.Cancel)),
+            )
+        }
+
+        else -> {
+            RecipeEditorView.Message(desktopText("recipeWorking"))
+        }
+    }
+
+internal fun awardPreviewView(content: EditorContent.AwardPreview): RecipeEditorView.Overview {
+    val plan = content.plan
+    val groups = plan.playlists.map { desktopText("awardPlaylist", it.title, it.tracks.size) }
+    val trackLines =
+        plan.playlists.flatMap { it.tracks }.take(MAX_TRACK_PREVIEW).map { pick ->
+            val sources =
+                pick.evidence
+                    .flatMap { it.observations }
+                    .distinct()
+                    .map(Observation::attribution)
+            desktopText("awardTrack", pick.recording.title, pick.recording.artist, sources.joinToString())
+        }
+    val issues =
+        plan.decisions
+            .filter { it.outcome == Outcome.UNRESOLVED }
+            .take(MAX_ISSUE_PREVIEW)
+            .map { it.reason }
+    val note =
+        when {
+            !plan.hasOnlineEvidence() -> listOf(desktopText("awardNoEvidence"))
+            plan.partial -> listOf(desktopText("awardPartial"))
+            else -> emptyList()
+        }
+    val lines = note + groups + trackLines + issues + content.export.description()
+    val buttons =
+        buildList {
+            when {
+                content.exportable(partial = true) -> {
+                    add(RecipeControl(desktopText("awardZipPartial"), AwardAction.SavePartial))
+                }
+
+                content.exportable(partial = false) -> {
+                    add(RecipeControl(desktopText("awardZip"), AwardAction.Save))
+                }
+            }
+            add(RecipeControl(desktopText("awardBack"), AwardAction.Back))
+        }
+    return RecipeEditorView.Overview(plan.summary(), lines, buttons)
+}
+
+private fun Observation.attribution(): String =
+    when (val attribution = source) {
+        ObservationSource.Undeclared -> desktopText("awardCountWithoutLink", metric.provider, value)
+        is ObservationSource.ProviderLink -> desktopText("awardCountWithLink", metric.provider, value, attribution.url)
+    }
+
+private fun FileOutcome.description(): List<String> =
+    when (this) {
+        FileOutcome.NoSelection -> emptyList()
+        FileOutcome.Failed -> listOf(desktopText("saveFailed"))
+        is FileOutcome.Saved -> listOf(desktopText("saved", path))
+    }
+
+internal fun awardNoticeText(notice: AwardNotice): String =
+    desktopText(
+        when (notice) {
+            AwardNotice.MissingConnection -> "awardMissingConnection"
+            AwardNotice.Locked -> "awardLocked"
+            AwardNotice.Unavailable -> "awardUnavailable"
+            AwardNotice.NoSavedInput -> "awardNoSavedInput"
+            AwardNotice.Busy -> "awardBusy"
+            AwardNotice.Cancelled -> "awardCancelled"
+        },
+    )

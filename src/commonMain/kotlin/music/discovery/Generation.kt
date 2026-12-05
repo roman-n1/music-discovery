@@ -78,10 +78,20 @@ data class PlaylistPlan(
     val partial: Boolean get() = unresolvedCount > 0 || staleCategories.isNotEmpty()
 }
 
-class Generator(
+class Generator private constructor(
     private val discovery: DiscoveryProvider,
-    private val popularity: PopularityProvider,
+    private val albums: AlbumPopularityProvider,
 ) {
+    constructor(discovery: DiscoveryProvider, popularity: PopularityProvider) :
+        this(discovery, tracklistAdapter(popularity))
+
+    companion object {
+        internal fun withAlbumEvidence(
+            discovery: DiscoveryProvider,
+            albums: AlbumPopularityProvider,
+        ): Generator = Generator(discovery, albums)
+    }
+
     suspend fun generate(recipe: Recipe): PlaylistPlan {
         val snapshot = discovery.snapshot()
         require(recipe.edition.source == snapshot.edition.source && recipe.edition.id == snapshot.edition.id)
@@ -159,8 +169,12 @@ class Generator(
         n: Nomination,
         album: Entry.Album,
     ): Resolution {
-        val observed = popularity.observe(album.tracklist)
-        return when (val ranking = rank(album.tracklist, observed, recipe.metrics, recipe.strategy, recipe.topN)) {
+        val observed = albums.observe(album)
+        if (observed is AlbumObservations.Unavailable) {
+            return Resolution(Outcome.UNRESOLVED, observed.reason.description)
+        }
+        val evidence = (observed as AlbumObservations.Available).observations
+        return when (val ranking = rank(album.tracklist, evidence, recipe.metrics, recipe.strategy, recipe.topN)) {
             is RankingResult.Unresolved -> {
                 Resolution(Outcome.UNRESOLVED, "No complete popularity cohort for nominated release")
             }
@@ -180,6 +194,11 @@ class Generator(
         }
     }
 }
+
+private fun tracklistAdapter(popularity: PopularityProvider): AlbumPopularityProvider =
+    AlbumPopularityProvider { album ->
+        AlbumObservations.Available(popularity.observe(album.tracklist))
+    }
 
 private data class Resolution(
     val outcome: Outcome,

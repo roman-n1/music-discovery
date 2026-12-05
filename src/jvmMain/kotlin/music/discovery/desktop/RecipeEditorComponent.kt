@@ -20,15 +20,18 @@ internal class RecipeEditorComponent(
     context: ComponentContext,
     file: RecipeArchiveFile,
     library: RecipeLibrary,
+    private val online: RecipeOnline,
 ) {
     private val store =
         context.retainedMachine(
             key = "desktop-award-recipes",
-            machine = recipeEditorMachine(file, library),
+            machine = recipeEditorMachine(file, library, online),
             initial = EditorPhase.Ready(),
         )
 
     val state = store.state
+
+    fun view(phase: EditorPhase): RecipeEditorView = phase.toRecipeView(online)
 
     fun dispatch(action: Action) {
         store.dispatch(action)
@@ -38,9 +41,15 @@ internal class RecipeEditorComponent(
 @Composable
 internal fun recipeEditor(component: RecipeEditorComponent) {
     val snapshot by component.state.collectAsUiState()
-    when (val view = snapshot.context.toRecipeView()) {
+    when (val view = component.view(snapshot.context)) {
         is RecipeEditorView.Message -> {
             Text(view.detail)
+            recipeControls(view.buttons, component)
+        }
+
+        is RecipeEditorView.Overview -> {
+            Text(view.detail)
+            view.lines.forEach { Text(it) }
             recipeControls(view.buttons, component)
         }
 
