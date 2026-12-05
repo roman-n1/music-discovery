@@ -59,7 +59,7 @@ internal class LastFmConnections(
     override val storage: KeyStorage,
 ) : LastFmActions,
     AutoCloseable {
-    private val session = LastFmSession()
+    private val session = LocalSecretSession()
     private val commands = Mutex()
 
     override suspend fun perform(operation: LastFmOperation): LastFmStatus =
@@ -141,7 +141,8 @@ internal class LastFmConnections(
         }
     }
 
-    private fun keepUntilExit(material: CredentialMaterial): LastFmStatus = session.keep(material)
+    private fun keepUntilExit(material: CredentialMaterial): LastFmStatus =
+        if (session.keep(material) == VaultChange.Done) LastFmStatus.SessionOnly else LastFmStatus.Unavailable
 
     private suspend fun fromVault(): VaultRead =
         when (storage) {

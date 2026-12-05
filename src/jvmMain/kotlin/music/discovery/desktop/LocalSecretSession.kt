@@ -1,9 +1,10 @@
 package music.discovery.desktop
 
 import music.discovery.credential.CredentialMaterial
+import music.discovery.credential.VaultChange
 import music.discovery.credential.VaultRead
 
-internal class LastFmSession : AutoCloseable {
+internal class LocalSecretSession : AutoCloseable {
     private var slot: SessionSlot = SessionSlot.Empty
 
     @Synchronized
@@ -15,11 +16,11 @@ internal class LastFmSession : AutoCloseable {
         }
 
     @Synchronized
-    fun keep(material: CredentialMaterial): LastFmStatus {
-        if (slot == SessionSlot.Closed) return LastFmStatus.Unavailable
+    fun keep(material: CredentialMaterial): VaultChange {
+        if (slot == SessionSlot.Closed) return VaultChange.Unavailable
         clear()
         slot = SessionSlot.Active(material.withBytes { CredentialMaterial(it) })
-        return LastFmStatus.SessionOnly
+        return VaultChange.Done
     }
 
     @Synchronized
