@@ -137,3 +137,16 @@ disconnect removes the vault item and its reference, but does not claim remote r
 The repository and migration are exercised with an actual local SQLite file and a fake OS vault.
 The native Keychain adapter, provider validation and the corresponding UI are not enabled here.
 Do not expose the integration as usable until its actual host storage and lifecycle are verified.
+
+### macOS Keychain adapter
+
+The JVM host uses macOS Security and CoreFoundation APIs directly. No real secret is put on a
+command line or saved by the app to a file. Operations are confined to this app's service and
+opaque slot, against one local file-based Keychain. Use of the standard local keychain avoids
+requiring code-signing entitlements for this development build. Read/update/delete suppress
+authentication UI and map locked, missing and unavailable states separately.
+
+`keychainSmoke` exercises native storage through an isolated temporary macOS Keychain on CI with
+synthetic bytes: missing, add, read from a newly opened adapter, replace, delete, missing. The
+passphrase is generated for the temporary runner Keychain and is not a provider secret. Production
+connection UI and consent to a session-only fallback remain separate.

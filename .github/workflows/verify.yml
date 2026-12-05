@@ -126,3 +126,33 @@ jobs:
             sudo apt-get install -y xvfb xauth x11-utils
           fi
           LANG=C.UTF-8 xvfb-run -a bash scripts/smoke-desktop.sh
+
+  keychain-macos:
+    name: macOS temporary Keychain round trip
+    needs: wrapper
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
+      - name: Verify native storage with a temporary isolated Keychain
+        shell: bash
+        run: |
+          test_directory="$(mktemp -d)"
+          export MUSIC_DISCOVERY_TEST_KEYCHAIN="$test_directory/music-discovery.keychain-db"
+          cleanup() {
+            security delete-keychain "$MUSIC_DISCOVERY_TEST_KEYCHAIN" || true
+            rmdir "$test_directory" || true
+          }
+          trap cleanup EXIT
+          test_passphrase="$(openssl rand -hex 24)"
+          security create-keychain -p "$test_passphrase" "$MUSIC_DISCOVERY_TEST_KEYCHAIN"
+          security unlock-keychain -p "$test_passphrase" "$MUSIC_DISCOVERY_TEST_KEYCHAIN"
+          unset test_passphrase
+          ./gradlew --no-daemon --dependency-verification=strict keychainSmoke
