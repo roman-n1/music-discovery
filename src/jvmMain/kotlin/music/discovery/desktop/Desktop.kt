@@ -57,6 +57,7 @@ fun main() =
                         discovery,
                         DesktopDraftStore(desktopDatabasePath()),
                         lastFm,
+                        RecipePorts(DesktopRecipeArchiveFile(window), DesktopRecipeLibrary(desktopDatabasePath())),
                     )
                 }
             DisposableEffect(root) {
@@ -87,7 +88,12 @@ private fun desktopLastFm(
 }
 
 @Serializable
-internal enum class Route { Discovery, Integrations }
+internal enum class Route { Discovery, Integrations, Recipes }
+
+internal data class RecipePorts(
+    val file: RecipeArchiveFile,
+    val library: RecipeLibrary,
+)
 
 internal sealed interface DesktopChild {
     data class Discovery(
@@ -97,6 +103,10 @@ internal sealed interface DesktopChild {
     data class Integrations(
         val component: LastFmComponent,
     ) : DesktopChild
+
+    data class Recipes(
+        val component: RecipeEditorComponent,
+    ) : DesktopChild
 }
 
 internal class DesktopRoot(
@@ -105,6 +115,7 @@ internal class DesktopRoot(
     discovery: OpenDiscovery,
     drafts: DraftStore,
     lastFm: LastFmActions,
+    recipes: RecipePorts,
     now: () -> Instant = Instant::now,
 ) {
     private val navigation = StackNavigation<Route>()
@@ -124,10 +135,16 @@ internal class DesktopRoot(
                 Route.Integrations -> {
                     DesktopChild.Integrations(LastFmComponent(childContext, lastFm))
                 }
+
+                Route.Recipes -> {
+                    DesktopChild.Recipes(RecipeEditorComponent(childContext, recipes.file, recipes.library))
+                }
             }
         }
 
     fun showIntegrations() = navigation.pushNew(Route.Integrations)
+
+    fun showRecipes() = navigation.pushNew(Route.Recipes)
 
     fun backToDiscovery() = navigation.pop()
 }
@@ -163,12 +180,18 @@ private fun desktopContent(root: DesktopRoot) {
         when (val child = stack.active.instance) {
             is DesktopChild.Discovery -> {
                 OutlinedButton(onClick = root::showIntegrations) { Text(desktopText("integrations")) }
+                OutlinedButton(onClick = root::showRecipes) { Text(desktopText("recipes")) }
                 discoveryContent(child.component)
             }
 
             is DesktopChild.Integrations -> {
                 OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("backToDiscovery")) }
                 lastFmContent(child.component)
+            }
+
+            is DesktopChild.Recipes -> {
+                OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("backToDiscovery")) }
+                recipeEditor(child.component)
             }
         }
     }

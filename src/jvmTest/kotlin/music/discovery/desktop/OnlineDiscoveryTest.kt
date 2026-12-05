@@ -307,6 +307,7 @@ private fun discoveryRoot(
         providers,
         drafts,
         LastFmActions { LastFmStatus.NotConfigured },
+        RecipePorts(RecipeArchiveFile { RecipeLoad.Cancelled }, AbsentRecipeLibrary),
     )
 
 private fun assertOnlyStudioWasExported(destination: Path) {
@@ -333,4 +334,10 @@ private fun DiscoveryComponent.press(
 private suspend inline fun <reified S : DiscoveryState> DiscoveryComponent.await(): S {
     val snapshot = state.first { it.context is S }
     return assertIs<S>(snapshot.context)
+}
+
+private object AbsentRecipeLibrary : RecipeLibrary {
+    override suspend fun previous(): SavedRecipe = SavedRecipe.Absent
+
+    override suspend fun save(recipe: music.discovery.Recipe): RecipeWrite = error("Recipe writing was not expected")
 }

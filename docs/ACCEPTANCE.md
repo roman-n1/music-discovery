@@ -71,3 +71,8 @@ The Spotify mocked HTTP transport and Room worker are also tested together: four
 347 items, recovery after a successful but unacknowledged second POST, exact account/version
 checks, and final playlist equality. Throttling, quota and auth are distinct at the mocked
 transport boundary; no live account or retry scheduler is implied.
+
+Desktop award recipe coverage: category inclusion updates real tri-state selections, editing and
+saving use the retained machine, and Room restores the active recipe. Importing a second synthetic
+edition surfaces its stale exclusion and prevents overwrite until explicitly removed. This is not
+proof of a live Grammy fetch or Last.fm generation.
