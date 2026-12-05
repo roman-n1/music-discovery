@@ -64,9 +64,12 @@ fun main() =
                         discovery,
                         DesktopDraftStore(desktopDatabasePath()),
                         lastFm,
-                        spotify,
+                        SpotifyPorts(
+                            spotify,
+                            AppendPorts(DesktopSpotifyAppend(desktopDatabasePath(), spotify, engine), appScope),
+                            DesktopSpotifyCatalog(engine, spotify),
+                        ),
                         recipePorts(window, engine, lastFm, appScope),
-                        AppendPorts(DesktopSpotifyAppend(desktopDatabasePath(), spotify, engine), appScope),
                     )
                 }
             DisposableEffect(root) {
@@ -125,7 +128,7 @@ private fun desktopSpotify(
 }
 
 @Serializable
-internal enum class Route { Discovery, Integrations, Recipes, SpotifyAppend }
+internal enum class Route { Discovery, Integrations, Recipes, SpotifyAppend, SpotifyCatalog }
 
 internal data class RecipePorts(
     val file: RecipeArchiveFile,
@@ -138,7 +141,17 @@ internal data class AppendPorts(
     val scope: CoroutineScope,
 )
 
+internal data class SpotifyPorts(
+    val link: SpotifyActions,
+    val append: AppendPorts? = null,
+    val catalog: SpotifyCatalogActions? = null,
+)
+
 internal sealed interface DesktopChild {
+    data class Catalog(
+        val component: SpotifyCatalogComponent,
+    ) : DesktopChild
+
     data class Append(
         val component: SpotifyAppendComponent,
     ) : DesktopChild
@@ -163,9 +176,8 @@ internal class DesktopRoot(
     discovery: OpenDiscovery,
     drafts: DraftStore,
     lastFm: LastFmActions,
-    spotify: SpotifyActions,
+    spotify: SpotifyPorts,
     recipes: RecipePorts,
-    append: AppendPorts? = null,
     now: () -> Instant = Instant::now,
 ) {
     private val navigation = StackNavigation<Route>()
@@ -184,13 +196,18 @@ internal class DesktopRoot(
 
                 Route.Integrations -> {
                     val lastFmScreen = LastFmComponent(childContext, lastFm)
-                    val spotifyScreen = SpotifyLinkComponent(childContext, spotify)
+                    val spotifyScreen = SpotifyLinkComponent(childContext, spotify.link)
                     DesktopChild.Integrations(lastFmScreen, spotifyScreen)
                 }
 
                 Route.SpotifyAppend -> {
-                    val ports = requireNotNull(append)
+                    val ports = requireNotNull(spotify.append)
                     DesktopChild.Append(SpotifyAppendComponent(childContext, ports.actions, ports.scope))
+                }
+
+                Route.SpotifyCatalog -> {
+                    val actions = requireNotNull(spotify.catalog)
+                    DesktopChild.Catalog(SpotifyCatalogComponent(childContext, actions))
                 }
 
                 Route.Recipes -> {
@@ -205,6 +222,8 @@ internal class DesktopRoot(
     fun showRecipes() = navigation.pushNew(Route.Recipes)
 
     fun showSpotifyAppend() = navigation.pushNew(Route.SpotifyAppend)
+
+    fun showSpotifyCatalog() = navigation.pushNew(Route.SpotifyCatalog)
 
     fun backToDiscovery() = navigation.pop()
 }
@@ -248,12 +267,18 @@ private fun desktopContent(root: DesktopRoot) {
                 OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("backToDiscovery")) }
                 lastFmContent(child.component)
                 spotifyLink(child.spotify)
+                OutlinedButton(onClick = root::showSpotifyCatalog) { Text(desktopText("spotifyCatalog")) }
                 OutlinedButton(onClick = root::showSpotifyAppend) { Text(desktopText("spotifyAppend")) }
             }
 
             is DesktopChild.Append -> {
                 OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("spotifyAppendBack")) }
                 spotifyAppend(child.component)
+            }
+
+            is DesktopChild.Catalog -> {
+                OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("spotifyAppendBack")) }
+                spotifyCatalog(child.component)
             }
 
             is DesktopChild.Recipes -> {

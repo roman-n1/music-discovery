@@ -306,3 +306,18 @@ using this route. The app requests private read/write scopes only and never chan
 See [Spotify's playlist documentation](https://developer.spotify.com/documentation/web-api/concepts/playlists).
 The current flow accepts confirmed track URIs and one durable append record per account and
 playlist. Catalog matching, playlist creation and an authorized live test remain separate.
+
+### Exact Spotify catalog lookup
+
+The catalog adapter accepts a reviewed ISRC, not a guessed title or MusicBrainz ID. One bounded
+search page uses Spotify's exact ISRC filter and then checks the returned identifier for each
+candidate. Review can show multiple editions; the adapter does not silently choose one, including
+when there is a single result. Before accepting a selected URI, a separate track read checks the
+same URI, same ISRC and affirmative account playability. Unknown market availability is not
+verified. Spotify links accompany candidates; raw catalog payloads are not persisted.
+
+Contracts: [Search](https://developer.spotify.com/documentation/web-api/reference/search),
+[Get Track](https://developer.spotify.com/documentation/web-api/reference/get-track),
+[Development Mode migration](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide).
+The signed-in account's market takes priority. The adapter sends no extra market or copied
+local catalog fields. Exact ID acquisition and the visible review route are integrated separately.

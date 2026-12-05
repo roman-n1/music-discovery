@@ -99,3 +99,9 @@ playlist without writing anything during preview. The screen test dispatches app
 preview (nothing happens), then approves the exact reviewed proposal. A Room-backed test preserves
 existing duplicate tracks and refuses a second job with the same account and playlist. Actual
 Spotify authorization, provider-side writes, automatic matching and creation remain unverified.
+
+The optional exact Spotify catalog screen accepts a reviewed ISRC and lists exact matches only.
+The user chooses the version; the second read must agree on the ISRC and URI and report account
+playability. The verified URI is available for separate append preview, without writing a
+playlist from the lookup. Mocked results include duplicate editions, substituted URI and
+unknown market evidence. No real account, credential or Spotify playlist was accessed.
