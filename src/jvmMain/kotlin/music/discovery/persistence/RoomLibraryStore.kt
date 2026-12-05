@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import music.discovery.Recipe
+import music.discovery.credential.ConnectionMetadata
 import music.discovery.recipeJson
 import java.nio.file.Files
 import java.nio.file.Path
@@ -14,6 +15,7 @@ internal class RoomLibraryStore(
 ) : LibraryStore,
     AutoCloseable {
     private val dao = database.library()
+    val connections: ConnectionMetadata = RoomConnectionMetadata(database.connections())
 
     override suspend fun storeRecipe(
         id: RecipeId,
@@ -41,6 +43,7 @@ internal fun openLibrary(path: Path): RoomLibraryStore {
     val database =
         Room
             .databaseBuilder<LibraryDatabase>(absolute.toString())
+            .addMigrations(LibraryMigrations.from1To2)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()

@@ -37,3 +37,9 @@ Desktop can explicitly pause a review in a single local Room draft, then continu
 the app root without replaying network consent. Room close/reopen verifies recipe and draft storage;
 deleting a draft does not delete a recipe. The full recipe editor, migration tests for later schema
 versions, and durable provider jobs remain open.
+
+The credential-storage boundary uses Room for references only. JVM tests reopen a real Room file
+with a fake vault, distinguish a locked/missing/unavailable vault, verify local disconnect without
+remote revocation, and inspect the file for the synthetic secret marker. The v1→v2 migration opens
+a database created from the checked-in v1 schema and retains existing recipes. Actual system-vault
+integration and live credential validity are separate gates.

@@ -40,10 +40,12 @@ internal interface LibraryDao {
     suspend fun clearReview()
 }
 
-@Database(entities = [RecipeRow::class, ReviewRow::class], version = 1)
+@Database(entities = [RecipeRow::class, ReviewRow::class, ConnectionRow::class], version = 2)
 @ConstructedBy(LibraryDatabaseConstructor::class)
 internal abstract class LibraryDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
+
+    abstract fun connections(): ConnectionsDao
 }
 
 internal expect object LibraryDatabaseConstructor : RoomDatabaseConstructor<LibraryDatabase> {
