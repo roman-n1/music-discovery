@@ -226,3 +226,16 @@ adapter distinguishes quota, throttling, authentication, permission and ambiguou
 A Room-and-MockEngine integration test runs 347 tracks through four POSTs after losing a successful
 second reply and reopening the database. No real token, remote playlist or write was used.
 The UI, durable handling of known rejections, refresh and live access remain open.
+
+### Desktop award recipe editor
+
+An explicitly chosen, authorized nominations JSON archive is parsed on the device and reconciled
+against its own declared manifest. This is not an authenticity or completeness certification
+against the Recording Academy site. No source is fetched or bundled. The editor shows the actual
+category tree and selection count, with three states for parent selection; excluded ancestors
+cannot be overridden silently. The title, top N, grouping and cap are saved to Room only on Save.
+The active recipe survives restart; importing another edition preserves its IDs and blocks
+saving until the user explicitly resolves stale IDs. The archive itself is not persisted.
+
+This slice edits settings only, not an offline generation route. Live Last.fm-backed generation,
+complete provider controls, and real Grammy-source authorization remain separate.

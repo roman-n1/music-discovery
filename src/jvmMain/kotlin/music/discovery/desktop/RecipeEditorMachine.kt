@@ -1,0 +1,160 @@
+package music.discovery.desktop
+
+import actron.core.Action
+import actron.statechart.machine.DefinitionId
+import actron.statechart.machine.DefinitionVersion
+import actron.statechart.machine.screenMachine
+
+internal enum class RecipeNotice { Imported, Saved, Edited }
+
+internal sealed interface EditorContent {
+    data object Empty : EditorContent
+
+    data class Draft(
+        val value: RecipeDraft,
+        val notice: RecipeNotice,
+    ) : EditorContent
+
+    data class Failed(
+        val problem: RecipeProblem,
+        val previous: EditorContent,
+    ) : EditorContent
+}
+
+internal sealed interface RecipeWork {
+    data object Open : RecipeWork
+
+    data class Save(
+        val draft: RecipeDraft,
+    ) : RecipeWork
+}
+
+internal sealed interface EditorPhase {
+    data class Ready(
+        val content: EditorContent = EditorContent.Empty,
+    ) : EditorPhase
+
+    data class Running(
+        val work: RecipeWork,
+        val previous: EditorContent,
+    ) : EditorPhase
+}
+
+internal sealed interface EditorAction : Action {
+    data object Open : EditorAction
+
+    data object Save : EditorAction
+
+    data class Completed(
+        val content: EditorContent,
+    ) : EditorAction
+}
+
+internal fun recipeEditorMachine(
+    file: RecipeArchiveFile,
+    library: RecipeLibrary,
+) = screenMachine<EditorPhase, Action, Nothing>(
+    id = DefinitionId("desktop-award-recipes"),
+    version = DefinitionVersion("1"),
+    initial = EditorPhase.Ready(),
+) {
+    state<EditorPhase.Ready> {
+        on<EditorAction.Open> {
+            target { EditorPhase.Running(RecipeWork.Open, (state as EditorPhase.Ready).content.activeContent()) }
+        }
+        on<RecipeEdit> {
+            guard { (state as EditorPhase.Ready).content.activeContent() is EditorContent.Draft }
+            target { action ->
+                val draft = (state as EditorPhase.Ready).content.requireDraft()
+                EditorPhase.Ready(EditorContent.Draft(draft.edit(action), RecipeNotice.Edited))
+            }
+        }
+        on<EditorAction.Save> {
+            guard { (state as EditorPhase.Ready).content.savable() }
+            target {
+                val content = (state as EditorPhase.Ready).content.activeContent()
+                EditorPhase.Running(RecipeWork.Save(content.requireDraft()), content)
+            }
+        }
+    }
+    state<EditorPhase.Running> {
+        onEnter {
+            val current = state as EditorPhase.Running
+            val result =
+                when (val work = current.work) {
+                    RecipeWork.Open -> openArchive(file, library, current.previous)
+                    is RecipeWork.Save -> persistRecipe(library, work.draft)
+                }
+            dispatch(EditorAction.Completed(result))
+        }
+        on<EditorAction.Completed> {
+            target { action -> EditorPhase.Ready(action.content) }
+        }
+    }
+}
+
+private fun EditorContent.activeContent(): EditorContent =
+    when (this) {
+        is EditorContent.Failed -> previous
+        else -> this
+    }
+
+private fun EditorContent.requireDraft(): RecipeDraft = (activeContent() as EditorContent.Draft).value
+
+private fun EditorContent.savable(): Boolean = (activeContent() as? EditorContent.Draft)?.value?.canSave() == true
+
+private suspend fun openArchive(
+    file: RecipeArchiveFile,
+    library: RecipeLibrary,
+    previous: EditorContent,
+): EditorContent =
+    when (val selected = file.choose()) {
+        RecipeLoad.Cancelled -> {
+            previous
+        }
+
+        is RecipeLoad.Failed -> {
+            EditorContent.Failed(selected.problem, previous)
+        }
+
+        is RecipeLoad.Ready -> {
+            restoreDraft(selected, library, previous)
+        }
+    }
+
+private suspend fun restoreDraft(
+    loaded: RecipeLoad.Ready,
+    library: RecipeLibrary,
+    previous: EditorContent,
+): EditorContent {
+    val archive = loaded.archive
+    val edition = archive.snapshot.edition
+    return when (previous) {
+        is EditorContent.Draft -> {
+            val current = previous.value
+            val updated = current.copy(archive = archive, recipe = current.recipe.copy(edition = edition))
+            EditorContent.Draft(updated, RecipeNotice.Imported)
+        }
+
+        else -> {
+            when (val saved = library.previous()) {
+                SavedRecipe.Absent -> openDraft(RecipeDraft(archive, newRecipe(archive.snapshot)))
+                is SavedRecipe.Existing -> openDraft(RecipeDraft(archive, saved.value.copy(edition = edition)))
+                is SavedRecipe.Failed -> EditorContent.Failed(saved.problem, previous)
+            }
+        }
+    }
+}
+
+private fun openDraft(draft: RecipeDraft): EditorContent.Draft = EditorContent.Draft(draft, RecipeNotice.Imported)
+
+private suspend fun persistRecipe(
+    library: RecipeLibrary,
+    draft: RecipeDraft,
+): EditorContent {
+    val edited = EditorContent.Draft(draft, RecipeNotice.Edited)
+    return when (library.save(draft.storedRecipe())) {
+        RecipeWrite.Saved -> EditorContent.Draft(draft, RecipeNotice.Saved)
+        RecipeWrite.Failed -> EditorContent.Failed(RecipeProblem.StorageUnavailable, edited)
+    }
+}
