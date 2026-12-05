@@ -165,3 +165,16 @@ one-minute hold when the provider signals rate limiting without a numeric delay.
 never automatically resubmitted. Only successful track observations are cached for five minutes
 in a bounded in-memory cache, never persisted. No actual credentials or calls were used for this
 increment, and the credentialed application workflow is not yet exposed.
+
+### Last.fm connection screen
+
+Desktop connects Last.fm independently of the no-key search. The masked local prompt transfers
+the key directly into an owned memory buffer, not an Actron action, UI state, journal or Room.
+Choose explicitly between macOS Keychain and use until exit. Returning to the screen restores
+local status only. The Test button alone submits the key with the documented public Last.fm
+example; it sends no imported playlist text and stores no proof of live validity across restart.
+Removing the key is local only; a locked Keychain does not masquerade as a successful removal.
+
+The connection does not switch on an album generation workflow. That still requires verified
+recipe/job boundaries and an authorized account smoke. Ordinary CI supplies only synthetic keys
+and fake provider outcomes, including restart and explicit session-only behavior.

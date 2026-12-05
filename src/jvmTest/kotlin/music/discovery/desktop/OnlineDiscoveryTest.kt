@@ -188,7 +188,7 @@ private suspend fun verifyDesktopRun() {
     val lifecycle = LifecycleRegistry()
     val providers = ScenarioProviders()
     val drafts = DesktopDraftStore(directory.resolve("library.sqlite"))
-    val root = DesktopRoot(DefaultComponentContext(lifecycle), ScenarioFiles(destination), providers, drafts)
+    val root = discoveryRoot(lifecycle, ScenarioFiles(destination), providers, drafts)
     lifecycle.resume()
     try {
         val screen = assertIs<DesktopChild.Discovery>(root.stack.value.active.instance).component
@@ -285,7 +285,7 @@ private suspend fun withDiscoveryRoot(
     verify: suspend (DiscoveryComponent) -> Unit,
 ) {
     val lifecycle = LifecycleRegistry()
-    val root = DesktopRoot(DefaultComponentContext(lifecycle), files, providers, drafts)
+    val root = discoveryRoot(lifecycle, files, providers, drafts)
     lifecycle.resume()
     try {
         val screen = assertIs<DesktopChild.Discovery>(root.stack.value.active.instance).component
@@ -294,6 +294,20 @@ private suspend fun withDiscoveryRoot(
         lifecycle.destroy()
     }
 }
+
+private fun discoveryRoot(
+    lifecycle: LifecycleRegistry,
+    files: DiscoveryFiles,
+    providers: OpenDiscovery,
+    drafts: DraftStore,
+): DesktopRoot =
+    DesktopRoot(
+        DefaultComponentContext(lifecycle),
+        files,
+        providers,
+        drafts,
+        LastFmActions { LastFmStatus.NotConfigured },
+    )
 
 private fun assertOnlyStudioWasExported(destination: Path) {
     ZipFile(destination.toFile()).use { zip ->

@@ -48,3 +48,8 @@ Last.fm HTTP contract tests exercise the exact release MBID, canonical track cou
 positions, attribution and rejection of a different or incomplete edition. Separate tests check
 concurrent track lookup with one request, expiry, observed zero and Retry-After blocking both
 album and track calls. These mocked checks do not verify an account, external access or real editions.
+
+Desktop Last.fm connection tests execute the retained machine and real Room metadata against a
+fake key vault and probe. Saving and reopening send no requests; only Test exercises the probe;
+session-only never writes to the vault; local disconnect clears the persisted reference.
+Native macOS storage is tested separately against a temporary isolated Keychain, not real keys.
