@@ -14,6 +14,7 @@ import java.time.Instant
 internal fun discoveryMachine(
     files: DiscoveryFiles,
     discovery: OpenDiscovery,
+    drafts: DraftStore,
     now: () -> Instant,
 ) = screenMachine<DiscoveryState, DiscoveryAction, Nothing>(
     id = DefinitionId("desktop-online-discovery"),
@@ -25,13 +26,15 @@ internal fun discoveryMachine(
     reviewStates()
     countStates(discovery, now)
     outputStates(files)
+    draftStates(drafts)
 }
 
-private typealias DiscoveryGraph = ScreenMachineBuilder<DiscoveryState, DiscoveryAction, Nothing>
+internal typealias DiscoveryGraph = ScreenMachineBuilder<DiscoveryState, DiscoveryAction, Nothing>
 
 private fun DiscoveryGraph.importStates(files: DiscoveryFiles) {
     state<DiscoveryState.Start> {
         on<DiscoveryAction.OpenCsv> { target { DiscoveryState.Importing } }
+        on<DiscoveryAction.LoadDraft> { target { DraftScreen.LoadingDraft } }
     }
     state<DiscoveryState.Importing> {
         onEnter { dispatch(DiscoveryAction.Imported(files.importCsv())) }
@@ -63,6 +66,9 @@ private fun DiscoveryGraph.catalogStates(
     state<DiscoveryState.CatalogConsent> {
         on<DiscoveryAction.ApproveCatalog> {
             target { DiscoveryState.LookingUp((state as DiscoveryState.CatalogConsent).session) }
+        }
+        on<DiscoveryAction.SaveDraft> {
+            target { DraftScreen.SavingDraft((state as DiscoveryState.CatalogConsent).session) }
         }
         on<DiscoveryAction.Reset> { target { DiscoveryState.Start } }
     }
@@ -132,6 +138,9 @@ private fun DiscoveryGraph.reviewStates() {
                 DiscoveryState.Advancing(review.session.omit(review.track, OmittedReason.Skipped))
             }
         }
+        on<DiscoveryAction.SaveDraft> {
+            target { DraftScreen.SavingDraft((state as DiscoveryState.Review).session) }
+        }
         on<DiscoveryAction.Reset> { target { DiscoveryState.Start } }
     }
     state<DiscoveryState.Advancing> {
@@ -163,6 +172,9 @@ private fun DiscoveryGraph.countStates(
     state<DiscoveryState.CountConsent> {
         on<DiscoveryAction.ApproveCounts> {
             target { DiscoveryState.Counting((state as DiscoveryState.CountConsent).session) }
+        }
+        on<DiscoveryAction.SaveDraft> {
+            target { DraftScreen.SavingDraft((state as DiscoveryState.CountConsent).session) }
         }
         on<DiscoveryAction.Reset> { target { DiscoveryState.Start } }
     }

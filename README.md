@@ -16,7 +16,9 @@ Open a UTF-8 CSV headed `title,artist` (optionally `album`). Review the imported
 the MusicBrainz lookup, then choose an exact recording version for each row or skip it.
 Approve the ListenBrainz request separately: only the IDs of recordings you selected are sent.
 The counts describe ListenBrainz, not Spotify or overall popularity. Missing evidence is not zero.
-A failed request keeps the current input and selections for retry.
+A failed request keeps the current input and selections for retry. If you want to pause, replace the
+saved draft before closing the app. You can reopen or delete it on this device. Resuming never
+sends a request until you approve it again.
 
 Review the results and export to a new `.csv`, `.json` or `.zip` file.
 CSV contains playlist rows, JSON contains evidence and omissions, and ZIP includes both plus

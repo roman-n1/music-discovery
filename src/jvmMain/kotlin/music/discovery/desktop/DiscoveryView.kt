@@ -24,7 +24,7 @@ internal data class DiscoveryButton(
     val action: DiscoveryAction,
 )
 
-private fun button(
+internal fun button(
     key: String,
     action: DiscoveryAction,
 ) = DiscoveryButton(desktopText(key), action)
@@ -36,10 +36,11 @@ private val retry = button("retry", DiscoveryAction.Retry)
 internal fun DiscoveryState.toView(): DiscoveryView =
     when (this) {
         DiscoveryState.Start -> {
-            DiscoveryView(desktopText("discovery"), listOf(desktopText("intro", MAX_CATALOG_ROWS)), listOf(open))
+            val intro = desktopText("intro", MAX_CATALOG_ROWS)
+            DiscoveryView(desktopText("discovery"), listOf(intro), listOf(open, loadDraftButton))
         }
 
-        DiscoveryState.Importing, is DiscoveryState.Advancing -> {
+        DiscoveryState.Importing, is DiscoveryState.Advancing, is DiscoveryState.Saving -> {
             DiscoveryView(desktopText("reviewProgress"))
         }
 
@@ -51,7 +52,7 @@ internal fun DiscoveryState.toView(): DiscoveryView =
             DiscoveryView(
                 desktopText("catalogConsent"),
                 listOf(desktopText("catalogPrivacy")) + session.describeInput(),
-                listOf(button("approveCatalog", DiscoveryAction.ApproveCatalog), reset),
+                listOf(button("approveCatalog", DiscoveryAction.ApproveCatalog), saveDraftButton, reset),
             )
         }
 
@@ -78,7 +79,7 @@ internal fun DiscoveryState.toView(): DiscoveryView =
                 listOf(desktopText("countPrivacy", session.confirmed.size)) +
                     session.confirmed.map { desktopText("confirmedRecord", it.source.row, it.recording.describe()) } +
                     session.omitted.map { it.describe() },
-                listOf(button("approveCounts", DiscoveryAction.ApproveCounts), reset),
+                listOf(button("approveCounts", DiscoveryAction.ApproveCounts), saveDraftButton, reset),
             )
         }
 
@@ -101,8 +102,8 @@ internal fun DiscoveryState.toView(): DiscoveryView =
             reportView()
         }
 
-        is DiscoveryState.Saving -> {
-            DiscoveryView(desktopText("saving"))
+        is DraftScreen -> {
+            toDraftView()
         }
     }
 
@@ -111,7 +112,7 @@ private fun DiscoveryState.Review.reviewView(): DiscoveryView =
         desktopText("review", session.completed + 1, session.input.tracks.size),
         listOf(track.describe(), desktopText("reviewHelp")),
         candidates.map { DiscoveryButton(it.describe(), DiscoveryAction.Select(request, it.id)) } +
-            listOf(button("skip", DiscoveryAction.Skip(request)), reset),
+            listOf(button("skip", DiscoveryAction.Skip(request)), saveDraftButton, reset),
     )
 
 private fun DiscoveryState.Preview.reportView(): DiscoveryView =

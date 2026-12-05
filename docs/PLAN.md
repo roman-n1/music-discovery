@@ -102,3 +102,27 @@ provider verification remain open. In-memory review is not claimed to survive pr
 Linux/JDK 21 verification: `./gradlew --no-daemon --dependency-verification=strict
 ktlintCheck detekt jvmTest createDistributable` passed with 39 JVM tests. The shipped JAR contains
 no synthetic fixture or offline preview. Hosted CI separately checks the packaged Java HTTP module and window launch.
+
+### Save and resume Desktop review
+
+Room KMP 2.8.5 with the bundled SQLite driver holds versioned recipes and one explicitly saved
+Desktop draft per device. The app only writes a draft when the user chooses the replace-and-pause
+action. The draft contains accepted parsed rows, skipped rows and confirmed recording choices, not
+the original CSV, file path, evidence queries, network consent, or credentials. Reopening a draft
+requires a new approval before any query; no background network operation is scheduled. Delete
+removes the stored draft; it does not affect previously exported files. The repository can also
+store and reload versioned recipes; the full recipe editor and migration to a later schema remain
+separate work. A future durable external job must have its own checkpoint and recovery policy,
+not be represented by this draft.
+
+The JVM backend uses a platform-specific app data directory and a generated Room schema checked
+into `schemas/`. It initializes storage on first draft action, not on startup or during the basic
+online flow. No system credentials or external accounts are required. See the official
+[AndroidX Room release notes](https://developer.android.com/jetpack/androidx/releases/room) and
+[SQLite KMP drivers](https://developer.android.com/kotlin/multiplatform/sqlite).
+
+Verified locally on Linux/JDK 21 with strict dependency verification: `ktlintCheck detekt jvmTest
+createDistributable` (42 JVM tests, zero failures/errors/skips). One test closes and reopens the
+same SQLite database; a separate Desktop test saves from the production route and restores with
+a new Decompose root without issuing a provider request. CI also compares generated Room schema
+files with the checked-in baseline.

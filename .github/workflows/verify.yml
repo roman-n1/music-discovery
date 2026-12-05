@@ -55,6 +55,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
       - name: Run JVM, architecture and provider contract tests
         run: ./gradlew --no-daemon --dependency-verification=strict jvmTest
+      - name: Verify the checked-in Room schema
+        run: |
+          git diff --exit-code -- schemas
+          test -z "$(git status --porcelain --untracked-files=all -- schemas)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:

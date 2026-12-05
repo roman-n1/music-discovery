@@ -4,7 +4,7 @@ This trace describes verified slices, not an MVP completion claim.
 
 | Criterion | Evidence in this slice | Still open |
 | --- | --- | --- |
-| AC-01 | Taxonomy tests: hierarchy, invalid cycle, stale IDs; fixture JSON recipe. | Editor tri-state UI, real editions, Room migration/restart. |
+| AC-01 | Taxonomy tests: hierarchy, invalid cycle, stale IDs; fixture JSON recipe. | Editor tri-state UI, real editions, later Room migration. |
 | AC-02 | Synthetic reconciliation/exclusion and explicit archive manifest mismatch tests. | Official Grammy snapshot, genre evidence across fields and completeness checks. |
 | AC-03 | Top-three test yields 2, 5, 3; separately nominated 1 remains; overlap retains both evidence records. | Catalog-backed identity verification. |
 | AC-04 | Tests distinguish incomplete from observed zero; deterministic consensus, union and fallback; Last.fm mock preserves an observed zero. | User-approved partial selection and live evidence/edition validation. |
@@ -31,3 +31,9 @@ consent before either service, return from Integrations without losing the draft
 omission, one selected version, unavailable counts then retry, an observed zero and explicit
 save. A separate machine test covers throttled retry, activation cancellation and stale results.
 These are not tests of live service access or durable process recovery.
+
+
+Desktop can explicitly pause a review in a single local Room draft, then continue after recreating
+the app root without replaying network consent. Room close/reopen verifies recipe and draft storage;
+deleting a draft does not delete a recipe. The full recipe editor, migration tests for later schema
+versions, and durable provider jobs remain open.

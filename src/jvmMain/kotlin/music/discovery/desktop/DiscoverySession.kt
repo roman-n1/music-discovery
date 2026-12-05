@@ -9,6 +9,7 @@ import music.discovery.LocalTrack
 import music.discovery.OmittedCsvTrack
 import music.discovery.OmittedReason
 import music.discovery.confirmCsvTracks
+import music.discovery.persistence.ReviewCheckpoint
 import music.discovery.provider.PublicRead
 import music.discovery.provider.RecordingCandidate
 import music.discovery.provider.RecordingMbid
@@ -22,6 +23,8 @@ internal data class DiscoverySession(
     val omitted: List<OmittedCsvTrack> = emptyList(),
 ) {
     val completed = confirmed.size + omitted.size
+
+    fun checkpoint(): ReviewCheckpoint = ReviewCheckpoint(input, confirmed, omitted)
 
     fun confirm(
         track: LocalTrack,

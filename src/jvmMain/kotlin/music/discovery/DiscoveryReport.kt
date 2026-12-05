@@ -17,15 +17,6 @@ internal data class DiscoveryReport(
     val evidence: String = "ListenBrainz",
 )
 
-@Serializable
-internal data class OmittedCsvTrack(
-    val track: LocalTrack,
-    val reason: OmittedReason,
-)
-
-@Serializable
-internal enum class OmittedReason { NoCandidate, Skipped }
-
 internal enum class DiscoveryFormat {
     Csv,
     Json,
