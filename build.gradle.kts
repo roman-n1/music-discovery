@@ -1,0 +1,55 @@
+plugins {
+    alias(libs.plugins.kmp)
+    alias(libs.plugins.serialization)
+    alias(libs.plugins.detekt)
+}
+
+kotlin {
+    jvm()
+    jvmToolchain(21)
+    sourceSets {
+        commonMain.dependencies {
+            implementation(libs.json)
+            implementation(libs.coroutines)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.coroutines.test)
+            implementation(libs.actron.statechart)
+            implementation(libs.actron.test)
+        }
+    }
+}
+
+val ktlint = configurations.create("ktlint")
+dependencies { ktlint(libs.ktlint) }
+tasks.register<JavaExec>("ktlintCheck") {
+    classpath = ktlint
+    mainClass.set("com.pinterest.ktlint.Main")
+    args("src/**/*.kt", "*.gradle.kts")
+}
+
+tasks.register<JavaExec>("fixtureCli") {
+    group = "application"
+    description = "Generate the deterministic, synthetic-fixture Music Discovery ZIP"
+    val target =
+        kotlin.targets
+            .getByName("jvm")
+            .compilations
+            .getByName("main")
+    dependsOn(target.compileTaskProvider)
+    classpath = files(target.output.allOutputs, configurations.getByName("jvmRuntimeClasspath"))
+    mainClass.set("music.discovery.MainKt")
+    args(providers.gradleProperty("output").getOrElse("build/discovery.zip"))
+}
+
+tasks.register<JavaExec>("ktlintFormat") {
+    classpath = ktlint
+    mainClass.set("com.pinterest.ktlint.Main")
+    args("-F", "src/**/*.kt", "*.gradle.kts")
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    source.setFrom("src/commonMain/kotlin", "src/jvmMain/kotlin", "src/commonTest/kotlin", "src/jvmTest/kotlin")
+}

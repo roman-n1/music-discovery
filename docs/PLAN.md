@@ -1,0 +1,28 @@
+# Implementation plan
+
+Source of truth: [specification](../SPECIFICATION.md). Do not conflate fixture support with provider support.
+
+| Stage | Status | Deliverable and exit check |
+| --- | --- | --- |
+| M0 | In progress | Confirm pinned toolchain and Actron API, document provider decisions, baseline verification and blockers. |
+| M1 | In progress | Common ranking, identity, grouping and recipe contracts; synthetic fixture → JVM CLI → auditable ZIP; tests. |
+| M2 | Not started | Permission-reviewed Grammy snapshots and versioned parser; Last.fm contract/caching/rate limiting; live verification separately. |
+| M3 | Not started | Desktop Compose + Decompose ChildStack + Actron retained screen machines; Room KMP recipes, job checkpoints and migration tests. |
+| M4 | Not started | Verified Spotify scopes and endpoints, mock export with reconcile/restart, explicit authorized account smoke. |
+| M5 | Out of MVP | Android/iOS compile and smoke, Web storage decision, additional providers. |
+
+## Initial decisions
+
+Read [architecture and engineering rules](ARCHITECTURE.md) before choosing a boundary or lifecycle.
+
+- Shared domain in KMP commonMain; JVM-only filesystem and CLI in jvmMain. No placeholder Gradle modules. Introduce explicit dependency boundaries with real adapters; domain does not import transport, UI, or database APIs.
+- Actron beta.3 at 72709642cbd4221c4099a6b03e3d2d0d9a3a9e3d. Match its Kotlin 2.4.21, Compose 1.12.2 and Decompose 3.5.0; dependency resolution and an actual host compile remain the gates, not the documentation matrix.
+- Screen owner retains `screenMachine` stores through `ComponentContext.retainedMachine`; Compose collects snapshots via `collectAsUiState`; durable workers use independently persisted checkpoints. Credential storage never enters recipes or snapshots.
+- No private reference implementation was supplied or accessed. Fixtures are synthetic and never described as official nominees.
+
+## Evidence and blockers
+
+- See [acceptance trace](ACCEPTANCE.md). Verified with Gradle 9.8.2 + JDK 21: `ktlintCheck detekt jvmTest fixtureCli`; 8 tests passed, including the published Actron JVM transition; fixture produced 1 playlist with 4 entries.
+- Read both supplied source files in full. Inspected Actron beta.3 source, README, integration guide, absence policy, platform matrix, Decompose integration, and agent skills.
+- Public Maven Central served the pinned StateChart POM. No account-dependent data verified. See [providers](PROVIDERS.md).
+- Mutation tooling and scope qualification remain open; no mutation score was measured. Hosted CI, Desktop GUI, later targets and live providers remain unverified.

@@ -1,0 +1,25 @@
+# Provider capability ledger
+
+Initial review: 2026-12-05. Only deterministic synthetic fixtures may be called functional before adapter and source checks pass.
+
+| Provider | Official sources | Gate |
+| --- | --- | --- |
+| Recording Academy | [Grammy Awards](https://www.grammy.com/awards/) | Verify exact 2027 source, permission/terms, category taxonomy and completeness signal before enabling live fetch. |
+| Last.fm | [album.getInfo](https://www.last.fm/api/show/album.getInfo), [track.getInfo](https://www.last.fm/api/show/track.getInfo), [API terms](https://www.last.fm/api/tos) | Contract, API key, safe caching and terms review pending; never assume global counts when only user counts exist. |
+| Spotify | [2026 Dev Mode migration](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide), [add items](https://developer.spotify.com/documentation/web-api/reference/add-items-to-playlist), [developer policy](https://developer.spotify.com/policy) | Current add-items endpoint has request batch size 100 in reference; actual account access, scopes, playlist capacity and terms for ranking remain gates. No real writes without approval. |
+| Deezer / Apple Music / YouTube | Not assessed | Planned, not supported. |
+
+## Review notes
+
+- The [official 2027 edition](https://www.grammy.com/awards/69th-annual-grammy-awards-2027/) and
+  [official nominations article](https://www.grammy.com/news/2027-grammys-full-nominations-full-winners-nominees-list/)
+  exist. The [site terms](https://www.grammy.com/legal/) restrict unauthorized automated access.
+  No authorization for an automatic fetch or redistribution of a complete fixture has been verified.
+  Keep live collection disabled; a user-supplied authorized, provenance-bearing snapshot importer
+  is an independent path, not a claim that the live adapter is supported.
+- Room documents Desktop JVM, Android and iOS setup. The availability of a web SQLite driver
+  does not by itself prove Room and durable storage on Web. See [Room KMP](https://developer.android.com/kotlin/multiplatform/room)
+  and [SQLite KMP](https://developer.android.com/kotlin/multiplatform/sqlite).
+- Use [Ktor engines](https://ktor.io/docs/client-engines.html) on the adapter side. Verify the
+  actual engine/target matrix when each adapter is compiled. Use MockEngine for ordinary tests;
+  defer credentials and live checks.

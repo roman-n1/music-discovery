@@ -1,0 +1,26 @@
+[versions]
+kotlin = "2.4.21"
+serialization = "1.11.0"
+coroutines = "1.11.0"
+actron = "1.0.0-beta.3"
+decompose = "3.5.0"
+compose = "1.12.2"
+ktlint = "1.8.0"
+detekt = "2.0.0-alpha.6"
+
+[libraries]
+json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+actron-statechart = { module = "io.github.roman-n1:actron-statechart", version.ref = "actron" }
+actron-test = { module = "io.github.roman-n1:actron-test", version.ref = "actron" }
+actron-compose = { module = "io.github.roman-n1:actron-compose", version.ref = "actron" }
+actron-decompose = { module = "io.github.roman-n1:actron-decompose", version.ref = "actron" }
+decompose = { module = "com.arkivanov.decompose:decompose", version.ref = "decompose" }
+ktlint = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
+
+[plugins]
+kmp = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
