@@ -32,6 +32,7 @@ kotlin {
         }
         jvmTest {
             resources.srcDir("examples")
+            resources.srcDir("schemas")
             dependencies {
                 implementation(libs.kotlin.psi)
             }

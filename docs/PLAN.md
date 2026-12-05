@@ -126,3 +126,14 @@ createDistributable` (42 JVM tests, zero failures/errors/skips). One test closes
 same SQLite database; a separate Desktop test saves from the production route and restores with
 a new Decompose root without issuing a provider request. CI also compares generated Room schema
 files with the checked-in baseline.
+
+### Optional connection storage boundary
+
+Room schema v2 adds provider-to-reference metadata only. It migrates v1 without resetting recipes
+or review drafts. The vault port owns the secret; if a vault write was interrupted, a reference
+alone cannot mark a provider connected. A locked vault retains the reference for retry. Local
+disconnect removes the vault item and its reference, but does not claim remote revocation.
+
+The repository and migration are exercised with an actual local SQLite file and a fake OS vault.
+The native Keychain adapter, provider validation and the corresponding UI are not enabled here.
+Do not expose the integration as usable until its actual host storage and lifecycle are verified.
