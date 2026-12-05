@@ -14,6 +14,7 @@ internal data class SpotifyProfileWire(
 internal data class SpotifyPlaylistWire(
     val id: String,
     @SerialName("snapshot_id") val version: String,
+    @SerialName("public") val publicPlaylist: Boolean? = null,
 )
 
 @Serializable

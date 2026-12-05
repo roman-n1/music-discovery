@@ -24,7 +24,11 @@ internal interface AppendTransport {
 
 /** Guards the entire read–persist–send interval, including across desktop processes. */
 internal interface AppendGuard {
-    suspend fun exclusively(work: suspend () -> AppendStep): AppendStep
+    suspend fun <T> exclusively(
+        unavailable: T,
+        busy: T,
+        work: suspend () -> T,
+    ): T
 }
 
 internal sealed interface AppendStep {
@@ -67,7 +71,7 @@ internal class AppendWorker(
     },
 ) {
     suspend fun step(id: AppendJobId): AppendStep =
-        guard.exclusively {
+        guard.exclusively(AppendStep.LockUnavailable, AppendStep.LockedByAnotherWorker) {
             when (val stored = jobs.get(id)) {
                 AppendJobRead.Missing -> AppendStep.MissingJob
                 AppendJobRead.Invalid -> AppendStep.InvalidJob
@@ -77,7 +81,7 @@ internal class AppendWorker(
 
     /** The caller has successfully obtained a refreshed token for this job, not merely requested one. */
     suspend fun recordSuccessfulRefresh(id: AppendJobId): AppendStep =
-        guard.exclusively {
+        guard.exclusively(AppendStep.LockUnavailable, AppendStep.LockedByAnotherWorker) {
             when (val stored = jobs.get(id)) {
                 AppendJobRead.Missing -> AppendStep.MissingJob
                 AppendJobRead.Invalid -> AppendStep.InvalidJob

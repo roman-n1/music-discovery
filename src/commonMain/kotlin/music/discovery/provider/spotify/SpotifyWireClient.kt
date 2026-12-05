@@ -40,6 +40,11 @@ internal class SpotifyWireClient(
             parameter("fields", "id,snapshot_id")
         }
 
+    suspend fun playlistPrivacy(id: String): SpotifyReply =
+        get(listOf("playlists", id)) {
+            parameter("fields", "id,snapshot_id,public")
+        }
+
     suspend fun page(
         id: String,
         offset: Int,
