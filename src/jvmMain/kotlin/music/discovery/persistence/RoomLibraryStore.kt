@@ -74,7 +74,7 @@ private inline fun <reified T> decodeStored(payload: String?): Stored<T> =
         }
     }
 
-private fun createLibraryDirectory(directory: Path) {
+internal fun createLibraryDirectory(directory: Path) {
     if ("posix" in directory.fileSystem.supportedFileAttributeViews()) {
         val ownerOnly = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
         Files.createDirectories(directory, ownerOnly)

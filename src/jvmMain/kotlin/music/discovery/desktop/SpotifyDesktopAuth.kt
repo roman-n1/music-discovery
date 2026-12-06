@@ -143,7 +143,7 @@ private fun SpotifyProblem.toStatus(): SpotifyLinkStatus =
         else -> SpotifyLinkStatus.Unavailable
     }
 
-private fun openBrowser(url: URI): Boolean =
+internal fun openBrowser(url: URI): Boolean =
     try {
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
             Desktop.getDesktop().browse(url)

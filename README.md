@@ -40,9 +40,24 @@ verifies online evidence can it produce a reviewed ZIP. An incomplete result nee
 confirmation before exporting. The app does not certify the archive as the complete official
 Grammy list.
 
-Under Integrations you can add an optional Last.fm key or connect Spotify with your own public
+Last.fm metadata requires Pro on the API key owner. Under Integrations you can add that key or connect Spotify with your own public
 Spotify app client ID. On macOS you can keep access in Keychain. Otherwise, use the explicit
 session-only option. Room keeps only references to remembered secrets, not the secrets themselves.
+
+## Transfer Spotify data to Last.fm
+
+Open **Integrations → Transfer Spotify to Last.fm** in Desktop. Select extracted JSON
+from the [Spotify data export](https://support.spotify.com/al/article/understanding-your-data/):
+`YourLibrary.json` for liked songs and/or Extended Streaming History JSON for recent plays.
+The transfer does not need a Spotify API key. Connect Last.fm for writing using your API key
+and shared secret, then approve in the browser. Last.fm requires Pro on the key owner's
+account for likes and duplicate checks. You can remember the connection in macOS Keychain.
+
+Check the destination account and the preview, then explicitly approve the write. Old and
+private plays are excluded; for recent plays, the original date is used and the start is
+estimated from the played duration. A delayed export can leave no eligible plays. If a write
+could not be confirmed, check Last.fm directly; the app does not blindly retry. No live
+account transfer has been verified.
 
 ## Review an optional Spotify export
 

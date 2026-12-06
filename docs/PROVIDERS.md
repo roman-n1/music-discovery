@@ -85,3 +85,18 @@ documents `account_id` as the stable account link. Do not silently substitute th
 [Playlist items](https://developer.spotify.com/documentation/web-api/reference/get-playlists-items)
 uses `items[].item` in the current contract. The recovery path verifies a complete read and
 rejects relinked, local or unknown items rather than substituting a different identity.
+
+### Spotify files to Last.fm (2026-12-06)
+
+User-selected JSON from the [Spotify account data export](https://support.spotify.com/al/article/understanding-your-data/)
+provides saved songs and listening history; this transfer does not use a Spotify developer key.
+The archive itself and unrelated personal fields stay on the device. [Last.fm Desktop auth](https://www.last.fm/es/api/desktopauth)
+uses an API key and shared secret for signing; see [track.love](https://www.last.fm/es/api/show/track.love)
+and the [scrobble contract](https://www.last.fm/pl/api/scrobbling).
+[Pro is required](https://support.last.fm/t/api-update-pro-will-not-be-required-to-use-scrobbling-methods/121188)
+for creating keys, loving tracks and checking recent Last.fm history. Sending a scrobble is
+exempt for existing keys, but the transfer uses the destination history for duplicate checks.
+The app uses a rolling 14-day limit based on the [Last.fm history limit discussion](https://support.last.fm/t/retroactively-scrobble-past-tracks-with-original-date/4588).
+A Spotify file has end time and played duration, so the app estimates the start and never
+gives old plays new dates. Exact artist/title/timestamp overlap does not detect aliases.
+The write journal keeps operation fingerprints, not credentials. No live account was used.
