@@ -98,7 +98,7 @@ class TransferPlanTest {
                         """<lfm status="ok"><session><name>account</name><key>fixtureSession</key></session></lfm>""",
                     ),
                 )
-            val apiKey = TransferKey("mockKey", "mockSecret")
+            val key = TransferKey("mockKey", "mockSecret")
             val engine =
                 MockEngine { request ->
                     if (replies.size == 2) {
@@ -107,14 +107,14 @@ class TransferPlanTest {
                     } else {
                         val signature =
                             sign(
-                                mapOf("method" to "auth.getSession", "token" to "fixtureToken", "api_key" to apiKey.key),
-                                apiKey.secret,
+                                mapOf("method" to "auth.getSession", "token" to "fixtureToken", "api_key" to key.key),
+                                key.secret,
                             )
                         assertEquals(signature, request.url.parameters["api_sig"])
                     }
                     respond(replies.removeFirst())
                 }
-            LastFmTransferApi(engine, apiKey).use { api ->
+            LastFmTransferApi(engine, key).use { api ->
                 assertEquals(TransferReply.Ready("fixtureToken"), api.token())
                 val session = assertIs<TransferReply.Ready<TransferSession>>(api.session("fixtureToken")).value
                 assertEquals("account", session.account)
