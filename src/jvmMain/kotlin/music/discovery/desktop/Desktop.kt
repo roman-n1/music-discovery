@@ -134,22 +134,36 @@ private fun desktopSpotify(
     )
 }
 
-private fun desktopLastFmTransfer(window: Component, engine: HttpClientEngine): DesktopLastFmTransfer {
+private fun desktopLastFmTransfer(
+    window: Component,
+    engine: HttpClientEngine,
+): DesktopLastFmTransfer {
     val storage = if (Platform.isMac()) KeyStorage.MacKeychain else KeyStorage.SessionOnly
     val library = desktopDatabasePath()
     return DesktopLastFmTransfer(
-        window, engine, LastFmTransferAccess(library, MacKeychain(), storage), storage,
+        window,
+        engine,
+        LastFmTransferAccess(library, MacKeychain(), storage),
+        storage,
         library.resolveSibling("last-fm-transfer.sqlite"),
     )
 }
 
 @Serializable
 internal enum class Route {
-    Discovery, Integrations, Recipes, SpotifyAppend, SpotifyCatalog, SpotifyCreate, LastFmTransfer,
+    Discovery,
+    Integrations,
+    Recipes,
+    SpotifyAppend,
+    SpotifyCatalog,
+    SpotifyCreate,
+    LastFmTransfer,
 }
 
-internal data class TransferPorts(val actions: LastFmTransferActions, val scope: CoroutineScope)
-
+internal data class TransferPorts(
+    val actions: LastFmTransferActions,
+    val scope: CoroutineScope,
+)
 
 internal data class RecipePorts(
     val file: RecipeArchiveFile,
@@ -181,7 +195,9 @@ internal data class SpotifyPorts(
 )
 
 internal sealed interface DesktopChild {
-    data class LastFmTransfer(val component: LastFmTransferComponent) : DesktopChild
+    data class LastFmTransfer(
+        val component: LastFmTransferComponent,
+    ) : DesktopChild
 
     data class Create(
         val component: SpotifyCreateComponent,

@@ -29,12 +29,12 @@ internal data class TransferPlan(
 
 internal class SpotifyArchiveDraft {
     private val likes = mutableListOf<TransferTrack>()
-    private val plays = mutableListOf<TransferPlay>()
+    private val plays = mutableListOf<ArchivePlay>()
     private var rows = 0
 
     fun addLibrary(text: String) {
         val source = archiveJson.decodeFromString<SpotifyLibrary>(text)
-        rows += source.tracks.size
+        countRows(source.tracks.size)
         for (row in source.tracks) {
             if (row.uri.isSpotifyTrack()) matchingTrack(row.artist, row.title)?.let(likes::add)
         }
@@ -42,33 +42,56 @@ internal class SpotifyArchiveDraft {
 
     fun addHistory(text: String) {
         val source = archiveJson.decodeFromString<List<SpotifyListen>>(text)
-        rows += source.size
+        countRows(source.size)
         plays += source.mapNotNull(SpotifyListen::toPlay)
+    }
+
+    private fun countRows(incoming: Int) {
+        rows += incoming
+        require(rows <= MAX_ROWS)
     }
 
     fun preview(now: Instant): TransferPlan {
         val knownLikes = likes.distinctBy(TransferTrack::identity)
-        val knownPlays = plays.filter { it.start.inTransferWindow(now) }.distinctBy {
-            it.track.identity() to it.start.epochSecond
-        }.sortedBy(TransferPlay::start)
+        val knownPlays =
+            plays
+                .filter { it.end <= now && it.play.start.inTransferWindow(now) }
+                .map(ArchivePlay::play)
+                .distinctBy {
+                    it.track.identity() to it.start.epochSecond
+                }.sortedBy(TransferPlay::start)
         return TransferPlan(knownLikes, knownPlays, rows - knownLikes.size - knownPlays.size)
     }
 }
 
-private fun SpotifyListen.toPlay(): TransferPlay? {
+private data class ArchivePlay(
+    val play: TransferPlay,
+    val end: Instant,
+)
+
+private fun SpotifyListen.toPlay(): ArchivePlay? {
     val isMusic = incognito == false && uri.isSpotifyTrack() && episode == null
     val duration = playedMillis ?: 0
     val finished = !skipped.orFalse() && reasonEnd == "trackdone"
     val minimum = if (finished) MIN_COMPLETE_PLAY else MIN_OTHER_PLAY
-    val start = timestamp?.spotifyInstant()?.takeIf { duration in minimum..MAX_PLAY }?.minusMillis(duration)
+    val end = timestamp?.spotifyInstant()?.takeIf { duration in minimum..MAX_PLAY }
     val track = matchingTrack(artist, title)
-    return if (isMusic && start != null && track != null) TransferPlay(track, start) else null
+    return if (isMusic && end != null && track != null) {
+        ArchivePlay(TransferPlay(track, end.minusMillis(duration)), end)
+    } else {
+        null
+    }
 }
 
 private fun Boolean?.orFalse(): Boolean = this == true
 
-private fun matchingTrack(artist: String?, title: String?): TransferTrack? =
-    if (artist.isNullOrBlank() || title.isNullOrBlank()) null else TransferTrack(artist.trim(), title.trim())
+private fun matchingTrack(
+    artist: String?,
+    title: String?,
+): TransferTrack? {
+    if (artist.isNullOrBlank() || title.isNullOrBlank()) return null
+    return TransferTrack(artist.trim(), title.trim())
+}
 
 private fun String?.isSpotifyTrack(): Boolean = this?.startsWith("spotify:track:") == true
 
@@ -86,9 +109,12 @@ private val TRANSFER_WINDOW = Duration.ofDays(14)
 private const val MIN_COMPLETE_PLAY = 30_001L
 private const val MIN_OTHER_PLAY = 240_000L
 private const val MAX_PLAY = 86_400_000L
+private const val MAX_ROWS = 150_000
 
 @Serializable
-private data class SpotifyLibrary(val tracks: List<SpotifySavedTrack>)
+private data class SpotifyLibrary(
+    val tracks: List<SpotifySavedTrack>,
+)
 
 @Serializable
 private data class SpotifySavedTrack(

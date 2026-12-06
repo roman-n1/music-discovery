@@ -28,11 +28,24 @@ import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
 internal sealed interface TransferResult {
-    data class Status(val label: String) : TransferResult
-    data class Authorized(val account: String) : TransferResult
+    data class Status(
+        val label: String,
+    ) : TransferResult
+
+    data class Authorized(
+        val account: String,
+    ) : TransferResult
+
     data object Pending : TransferResult
-    data class Review(val account: String, val value: TransferReview) : TransferResult
-    data class Completed(val run: TransferRun) : TransferResult
+
+    data class Review(
+        val account: String,
+        val value: TransferReview,
+    ) : TransferResult
+
+    data class Completed(
+        val run: TransferRun,
+    ) : TransferResult
 }
 
 internal enum class TransferAction : actron.core.Action { Connect, Finish, Forget, Preview }
@@ -49,7 +62,8 @@ internal class DesktopLastFmTransfer(
     private val access: LastFmTransferAccess,
     private val storage: KeyStorage,
     private val journal: Path,
-) : LastFmTransferActions, AutoCloseable {
+) : LastFmTransferActions,
+    AutoCloseable {
     private val operations = Mutex()
     private var pending: AwaitingAccess? = null
 
@@ -68,13 +82,18 @@ internal class DesktopLastFmTransfer(
         pending = null
         return LastFmTransferApi(engine, setup.key).use { api ->
             when (val reply = api.token()) {
-                is TransferReply.Failed -> reply.error.toStatus()
-                is TransferReply.Ready -> withContext(Dispatchers.IO) {
-                    if (openBrowser(api.approvalUrl(reply.value))) {
-                        pending = AwaitingAccess(setup, reply.value)
-                        TransferResult.Pending
-                    } else {
-                        status("lfTransferBrowser")
+                is TransferReply.Failed -> {
+                    reply.error.toStatus()
+                }
+
+                is TransferReply.Ready -> {
+                    withContext(Dispatchers.IO) {
+                        if (openBrowser(api.approvalUrl(reply.value))) {
+                            pending = AwaitingAccess(setup, reply.value)
+                            TransferResult.Pending
+                        } else {
+                            status("lfTransferBrowser")
+                        }
                     }
                 }
             }
@@ -85,7 +104,10 @@ internal class DesktopLastFmTransfer(
         val awaiting = pending ?: return status("lfTransferNoAccess")
         return LastFmTransferApi(engine, awaiting.setup.key).use { api ->
             when (val reply = api.session(awaiting.token)) {
-                is TransferReply.Failed -> reply.error.toStatus()
+                is TransferReply.Failed -> {
+                    reply.error.toStatus()
+                }
+
                 is TransferReply.Ready -> {
                     val grant = TransferGrant(awaiting.setup.key, reply.value)
                     pending = null
@@ -110,7 +132,10 @@ internal class DesktopLastFmTransfer(
         return if (selected.isEmpty()) status("lfTransferNoChange") else prepareReview(grant, selected)
     }
 
-    private suspend fun prepareReview(grant: TransferGrant, selected: List<Path>): TransferResult =
+    private suspend fun prepareReview(
+        grant: TransferGrant,
+        selected: List<Path>,
+    ): TransferResult =
         withContext(Dispatchers.IO) {
             try {
                 val plan = readTransferFiles(selected)
@@ -137,7 +162,10 @@ internal class DesktopLastFmTransfer(
             }
         }
 
-    private suspend fun deliver(grant: TransferGrant, plan: TransferPlan): TransferResult =
+    private suspend fun deliver(
+        grant: TransferGrant,
+        plan: TransferPlan,
+    ): TransferResult =
         withContext(Dispatchers.IO) {
             try {
                 LastFmTransferApi(engine, grant.key).use { api ->
@@ -153,15 +181,20 @@ internal class DesktopLastFmTransfer(
             }
         }
 
-    private suspend fun execute(api: LastFmTransferApi, grant: TransferGrant, data: TransferReview): TransferResult =
+    private suspend fun execute(
+        api: LastFmTransferApi,
+        grant: TransferGrant,
+        data: TransferReview,
+    ): TransferResult =
         openLastFmTransfer(journal).use { store ->
             val runner = TransferRunner(store.journal, Instant::now) { delay(PACE_MILLIS) }
-            val run = runner.execute(grant.session.account, data) { item ->
-                when (item) {
-                    is TransferWrite.Like -> api.love(grant.session, item.track)
-                    is TransferWrite.Play -> api.scrobble(grant.session, item.play)
+            val run =
+                runner.execute(grant.session.account, data) { item ->
+                    when (item) {
+                        is TransferWrite.Like -> api.love(grant.session, item.track)
+                        is TransferWrite.Play -> api.scrobble(grant.session, item.play)
+                    }
                 }
-            }
             TransferResult.Completed(run)
         }
 
@@ -171,32 +204,49 @@ internal class DesktopLastFmTransfer(
     }
 }
 
-private class AwaitingAccess(val setup: TransferSetup, val token: String)
+private class AwaitingAccess(
+    val setup: TransferSetup,
+    val token: String,
+)
 
-private suspend fun checkDestination(api: LastFmTransferApi, account: String, plan: TransferPlan) =
-    reviewTransfer(plan, Instant.now()) { from, through, page ->
-        if (page > 1) delay(PACE_MILLIS)
-        api.recent(account, from, through, page)
-    }
+private suspend fun checkDestination(
+    api: LastFmTransferApi,
+    account: String,
+    plan: TransferPlan,
+) = reviewTransfer(plan, Instant.now()) { from, through, page ->
+    if (page > 1) delay(PACE_MILLIS)
+    api.recent(account, from, through, page)
+}
 
 private fun chooseTransferFiles(owner: Component): List<Path> =
-    JFileChooser().apply {
-        dialogTitle = desktopText("lfTransferChoose")
-        isMultiSelectionEnabled = true
-        fileFilter = FileNameExtensionFilter("JSON", "json")
-    }.let { if (it.showOpenDialog(owner) == JFileChooser.APPROVE_OPTION) it.selectedFiles.map { f -> f.toPath() } else emptyList() }
+    JFileChooser()
+        .apply {
+            dialogTitle = desktopText("lfTransferChoose")
+            isMultiSelectionEnabled = true
+            fileFilter = FileNameExtensionFilter("JSON", "json")
+        }.let { chooser ->
+            if (chooser.showOpenDialog(owner) == JFileChooser.APPROVE_OPTION) {
+                chooser.selectedFiles.map { it.toPath() }
+            } else {
+                emptyList()
+            }
+        }
 
 private fun readTransferFiles(paths: List<Path>): TransferPlan {
     require(paths.size in 1..MAX_FILES && paths.size == paths.distinct().size)
     val draft = SpotifyArchiveDraft()
     for (path in paths) {
-        val text = Files.newInputStream(path).use {
-            val bytes = it.readNBytes(MAX_BYTES + 1)
-            require(bytes.size <= MAX_BYTES)
-            bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
+        val text =
+            Files.newInputStream(path).use {
+                val bytes = it.readNBytes(MAX_BYTES + 1)
+                require(bytes.size <= MAX_BYTES)
+                bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
+            }
+        if (path.fileName.toString().equals("YourLibrary.json", ignoreCase = true)) {
+            draft.addLibrary(text)
+        } else {
+            draft.addHistory(text)
         }
-        if (path.fileName.toString().equals("YourLibrary.json", ignoreCase = true)) draft.addLibrary(text)
-        else draft.addHistory(text)
     }
     return draft.preview(Instant.now())
 }

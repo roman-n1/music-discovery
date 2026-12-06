@@ -25,7 +25,10 @@ internal fun lastFmTransferView(component: LastFmTransferComponent) {
 }
 
 @Composable
-private fun transferEntry(result: TransferResult, component: LastFmTransferComponent) {
+private fun transferEntry(
+    result: TransferResult,
+    component: LastFmTransferComponent,
+) {
     when (result) {
         is TransferResult.Review -> {
             key(result) { remapReview(result, component) }
@@ -33,7 +36,10 @@ private fun transferEntry(result: TransferResult, component: LastFmTransferCompo
 
         is TransferResult.Completed -> {
             when (val run = result.run) {
-                is TransferRun.Complete -> Text(run.totals.summary())
+                is TransferRun.Complete -> {
+                    Text(run.totals.summary())
+                }
+
                 is TransferRun.Interrupted -> {
                     Text(run.totals.summary())
                     Text(desktopText(run.error.toStatus().label))
@@ -45,7 +51,9 @@ private fun transferEntry(result: TransferResult, component: LastFmTransferCompo
         else -> {
             Text(transferStatus(result))
             if (result.canCompleteLogin()) {
-                Button(onClick = { component.dispatch(TransferAction.Finish) }) { Text(desktopText("lfTransferFinish")) }
+                Button(onClick = { component.dispatch(TransferAction.Finish) }) {
+                    Text(desktopText("lfTransferFinish"))
+                }
             }
             transferButtons(component)
         }
@@ -60,7 +68,10 @@ private fun transferButtons(component: LastFmTransferComponent) {
 }
 
 @Composable
-private fun remapReview(result: TransferResult.Review, component: LastFmTransferComponent) {
+private fun remapReview(
+    result: TransferResult.Review,
+    component: LastFmTransferComponent,
+) {
     val plan = result.value.plan
     var page by remember { mutableIntStateOf(0) }
     Text(desktopText("lfTransferAccount", result.account))
@@ -81,9 +92,10 @@ private fun remapReview(result: TransferResult.Review, component: LastFmTransfer
 private fun TransferResult.Review.detailPage(page: Int): String {
     val plan = value.plan
     val likes = plan.likes.asSequence().map { desktopText("lfTransferLike", it.artist, it.title) }
-    val plays = plan.plays.asSequence().map {
-        desktopText("lfTransferPlay", it.track.artist, it.track.title, it.start.toString())
-    }
+    val plays =
+        plan.plays.asSequence().map {
+            desktopText("lfTransferPlay", it.track.artist, it.track.title, it.start.toString())
+        }
     return (likes + plays).drop(page * REVIEW_PAGE_SIZE).take(REVIEW_PAGE_SIZE).joinToString("\n")
 }
 

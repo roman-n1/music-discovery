@@ -69,9 +69,11 @@ private class TransferRoomJournal(
 internal fun openLastFmTransfer(path: Path): LastFmTransferStore {
     val absolute = path.toAbsolutePath()
     createLibraryDirectory(absolute.parent)
-    val database = Room.databaseBuilder<LastFmTransferDatabase>(absolute.toString())
-        .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.IO)
-        .build()
+    val database =
+        Room
+            .databaseBuilder<LastFmTransferDatabase>(absolute.toString())
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .build()
     return LastFmTransferStore(database)
 }

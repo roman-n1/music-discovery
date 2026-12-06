@@ -24,20 +24,33 @@ import javax.swing.JCheckBox
 import javax.swing.JOptionPane
 import javax.swing.JPasswordField
 
-internal class TransferSetup(val key: TransferKey, val storage: KeyStorage)
+internal class TransferSetup(
+    val key: TransferKey,
+    val storage: KeyStorage,
+)
 
-internal class TransferGrant(val key: TransferKey, val session: TransferSession)
+internal class TransferGrant(
+    val key: TransferKey,
+    val session: TransferSession,
+)
 
-internal suspend fun promptTransferAccess(owner: Component, storage: KeyStorage): TransferSetup? =
+internal suspend fun promptTransferAccess(
+    owner: Component,
+    storage: KeyStorage,
+): TransferSetup? =
     withContext(Dispatchers.Swing) {
         val key = JPasswordField(32)
         val secret = JPasswordField(32)
         val remember = JCheckBox(desktopText("lfTransferRemember"))
         val fields = mutableListOf(desktopText("lfTransferKey"), key, desktopText("lfTransferSecret"), secret)
         if (storage == KeyStorage.MacKeychain) fields.add(remember)
-        val result = JOptionPane.showConfirmDialog(
-            owner, fields.toTypedArray(), desktopText("lfTransferConnect"), JOptionPane.OK_CANCEL_OPTION,
-        )
+        val result =
+            JOptionPane.showConfirmDialog(
+                owner,
+                fields.toTypedArray(),
+                desktopText("lfTransferConnect"),
+                JOptionPane.OK_CANCEL_OPTION,
+            )
         val first = key.password
         val second = secret.password
         try {
@@ -63,30 +76,35 @@ internal class LastFmTransferAccess(
 ) : AutoCloseable {
     private val cached = LocalSecretSession()
 
-    suspend fun save(grant: TransferGrant, destination: KeyStorage): Boolean {
+    suspend fun save(
+        grant: TransferGrant,
+        destination: KeyStorage,
+    ): Boolean {
         val wire = GrantWire(grant.key.key, grant.key.secret, grant.session.account, grant.session.key)
         val bytes = Json.encodeToString(wire).encodeToByteArray()
-        val saved = try {
-            CredentialMaterial(bytes).use { material ->
-                when (destination) {
-                    KeyStorage.SessionOnly -> cached.keep(material)
-                    KeyStorage.MacKeychain -> localVault(VaultChange.Unavailable) { saveGrant(it, material) }
+        val saved =
+            try {
+                CredentialMaterial(bytes).use { material ->
+                    when (destination) {
+                        KeyStorage.SessionOnly -> cached.keep(material)
+                        KeyStorage.MacKeychain -> localVault(VaultChange.Unavailable) { saveGrant(it, material) }
+                    }
                 }
+            } finally {
+                bytes.fill(0)
             }
-        } finally {
-            bytes.fill(0)
-        }
         if (destination == KeyStorage.MacKeychain && saved == VaultChange.Done) cached.clear()
         return saved == VaultChange.Done
     }
 
     suspend fun restore(): TransferGrant? {
         val session = cached.access()
-        val active = if (session == VaultRead.Missing && storage == KeyStorage.MacKeychain) {
-            localVault(VaultRead.Unavailable) { it.restore(OptionalProvider.LastFmTransfer) }
-        } else {
-            session
-        }
+        val active =
+            if (session == VaultRead.Missing && storage == KeyStorage.MacKeychain) {
+                localVault(VaultRead.Unavailable) { it.restore(OptionalProvider.LastFmTransfer) }
+            } else {
+                session
+            }
         return (active as? VaultRead.Found)?.secret?.use { material ->
             material.withBytes { readGrant(it) }
         }
@@ -108,7 +126,8 @@ internal class LastFmTransferAccess(
         withContext(Dispatchers.IO) {
             try {
                 openLibrary(library).use {
-                    val saved = RememberedConnections(it.connections, vault) { CredentialRef(UUID.randomUUID().toString()) }
+                    val reference = { CredentialRef(UUID.randomUUID().toString()) }
+                    val saved = RememberedConnections(it.connections, vault, reference)
                     action(saved)
                 }
             } catch (_: SQLiteException) {
@@ -119,8 +138,10 @@ internal class LastFmTransferAccess(
         }
 }
 
-private suspend fun saveGrant(saved: RememberedConnections, material: CredentialMaterial): VaultChange =
-    saved.store(OptionalProvider.LastFmTransfer, material)
+private suspend fun saveGrant(
+    saved: RememberedConnections,
+    material: CredentialMaterial,
+): VaultChange = saved.store(OptionalProvider.LastFmTransfer, material)
 
 private fun readGrant(bytes: ByteArray): TransferGrant? =
     try {
@@ -131,7 +152,12 @@ private fun readGrant(bytes: ByteArray): TransferGrant? =
     }
 
 @Serializable
-private data class GrantWire(val key: String, val secret: String, val account: String, val session: String) {
+private data class GrantWire(
+    val key: String,
+    val secret: String,
+    val account: String,
+    val session: String,
+) {
     override fun toString(): String = "GrantWire(<redacted>)"
 }
 
