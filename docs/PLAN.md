@@ -356,3 +356,11 @@ If an approved Spotify append is paused after a definite authorization refusal, 
 can explicitly refresh the grant and recheck the same target account. A successful refresh
 spends the saved job's one authorization recovery step before resuming. An expired or refused
 grant never clears an uncertain batch; the worker still uses verified read-back.
+
+### Desktop Spotify archive → Last.fm transfer
+
+Keep saved tracks and recent eligible listening history. No old dates are rewritten.
+Use separate Last.fm write authorization and optional macOS Keychain storage. Before
+sending anything, show the selected target account and a paged plan, and check for
+exact duplicates in Last.fm history. Reserve each operation in Room before sending
+it and never silently repeat an uncertain call from this app.

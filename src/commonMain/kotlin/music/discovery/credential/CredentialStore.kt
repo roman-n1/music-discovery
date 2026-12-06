@@ -2,7 +2,7 @@ package music.discovery.credential
 
 import kotlin.jvm.JvmInline
 
-internal enum class OptionalProvider { LastFm, Spotify }
+internal enum class OptionalProvider { LastFm, Spotify, LastFmTransfer }
 
 @JvmInline
 internal value class CredentialRef(

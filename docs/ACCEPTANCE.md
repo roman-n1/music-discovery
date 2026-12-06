@@ -127,3 +127,7 @@ A mocked authorization refusal pauses a saved Spotify append across a Room reope
 Desktop screen requires a new explicit refresh action for the same reviewed target, and the
 successful refresh clears only the authorization pause while spending the single saved
 recovery allowance. The existing read-back rules still govern all append safety decisions.
+
+Spotify → Last.fm: deterministic tests cover archive parsing and old/private row
+exclusion, exact duplicate review, Pro refusal, a missing write acknowledgment,
+and closing and reopening the Room journal. This is not live account evidence.

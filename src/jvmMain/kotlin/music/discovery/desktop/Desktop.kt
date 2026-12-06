@@ -57,6 +57,7 @@ fun main() =
             val lastFm = remember { desktopLastFm(window, engine) }
             val appScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
             val spotify = remember { desktopSpotify(window, engine) }
+            val transfer = remember { desktopLastFmTransfer(window, engine) }
             val spotifyDraft = remember { SpotifyAwardDraftShelf() }
             val root =
                 remember {
@@ -74,6 +75,7 @@ fun main() =
                             draftShelf = spotifyDraft,
                         ),
                         recipePorts(window, engine, lastFm, appScope),
+                        transfer = TransferPorts(transfer, appScope),
                     )
                 }
             DisposableEffect(root) {
@@ -82,6 +84,7 @@ fun main() =
                     lifecycle.destroy()
                     appScope.cancel()
                     lastFm.close()
+                    transfer.close()
                     spotify.close()
                     discovery.close()
                     engine.close()
@@ -131,8 +134,36 @@ private fun desktopSpotify(
     )
 }
 
+private fun desktopLastFmTransfer(
+    window: Component,
+    engine: HttpClientEngine,
+): DesktopLastFmTransfer {
+    val storage = if (Platform.isMac()) KeyStorage.MacKeychain else KeyStorage.SessionOnly
+    val library = desktopDatabasePath()
+    return DesktopLastFmTransfer(
+        window,
+        engine,
+        LastFmTransferAccess(library, MacKeychain(), storage),
+        storage,
+        library.resolveSibling("last-fm-transfer.sqlite"),
+    )
+}
+
 @Serializable
-internal enum class Route { Discovery, Integrations, Recipes, SpotifyAppend, SpotifyCatalog, SpotifyCreate }
+internal enum class Route {
+    Discovery,
+    Integrations,
+    Recipes,
+    SpotifyAppend,
+    SpotifyCatalog,
+    SpotifyCreate,
+    LastFmTransfer,
+}
+
+internal data class TransferPorts(
+    val actions: LastFmTransferActions,
+    val scope: CoroutineScope,
+)
 
 internal data class RecipePorts(
     val file: RecipeArchiveFile,
@@ -164,6 +195,10 @@ internal data class SpotifyPorts(
 )
 
 internal sealed interface DesktopChild {
+    data class LastFmTransfer(
+        val component: LastFmTransferComponent,
+    ) : DesktopChild
+
     data class Create(
         val component: SpotifyCreateComponent,
     ) : DesktopChild
@@ -199,7 +234,10 @@ internal class DesktopRoot(
     spotify: SpotifyPorts,
     recipes: RecipePorts,
     now: () -> Instant = Instant::now,
+    transfer: TransferPorts? = null,
 ) {
+    val hasTransfer = transfer != null
+
     private val navigation = StackNavigation<Route>()
 
     val stack =
@@ -243,6 +281,11 @@ internal class DesktopRoot(
                     DesktopChild.Create(SpotifyCreateComponent(childContext, ports.actions, ports.scope))
                 }
 
+                Route.LastFmTransfer -> {
+                    val ports = requireNotNull(transfer)
+                    DesktopChild.LastFmTransfer(LastFmTransferComponent(childContext, ports.actions, ports.scope))
+                }
+
                 Route.Recipes -> {
                     val editor =
                         RecipeEditorComponent(
@@ -264,6 +307,8 @@ internal class DesktopRoot(
     fun showSpotifyAppend() = navigation.pushNew(Route.SpotifyAppend)
 
     fun showSpotifyCatalog() = navigation.pushNew(Route.SpotifyCatalog)
+
+    fun showLastFmTransfer() = navigation.pushNew(Route.LastFmTransfer)
 
     fun showSpotifyCreate() = navigation.pushNew(Route.SpotifyCreate)
 
@@ -309,9 +354,17 @@ private fun desktopContent(root: DesktopRoot) {
                 OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("backToDiscovery")) }
                 lastFmContent(child.component)
                 spotifyLink(child.spotify)
+                if (root.hasTransfer) {
+                    OutlinedButton(onClick = root::showLastFmTransfer) { Text(desktopText("lfTransferOpen")) }
+                }
                 OutlinedButton(onClick = root::showSpotifyCatalog) { Text(desktopText("spotifyCatalog")) }
                 OutlinedButton(onClick = root::showSpotifyCreate) { Text(desktopText("spotifyCreate")) }
                 OutlinedButton(onClick = root::showSpotifyAppend) { Text(desktopText("spotifyAppend")) }
+            }
+
+            is DesktopChild.LastFmTransfer -> {
+                OutlinedButton(onClick = root::backToDiscovery) { Text(desktopText("backToDiscovery")) }
+                lastFmTransferView(child.component)
             }
 
             is DesktopChild.Append -> {
