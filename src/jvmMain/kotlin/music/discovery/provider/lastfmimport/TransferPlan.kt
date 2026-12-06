@@ -27,7 +27,9 @@ internal data class TransferPlan(
     val count: Int get() = likes.size + plays.size
 }
 
-internal class SpotifyArchiveDraft {
+internal class SpotifyArchiveDraft(
+    private val maxRows: Int = MAX_ROWS,
+) {
     private val likes = mutableListOf<TransferTrack>()
     private val plays = mutableListOf<ArchivePlay>()
     private var rows = 0
@@ -48,7 +50,7 @@ internal class SpotifyArchiveDraft {
 
     private fun countRows(incoming: Int) {
         rows += incoming
-        require(rows <= MAX_ROWS)
+        require(rows <= maxRows)
     }
 
     fun preview(now: Instant): TransferPlan {

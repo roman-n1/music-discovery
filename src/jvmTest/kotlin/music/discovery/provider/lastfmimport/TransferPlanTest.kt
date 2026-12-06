@@ -72,7 +72,10 @@ class TransferPlanTest {
                             assertIs<TransferWrite.Play>(it)
                             TransferReply.Failed(TransferError.Unknown)
                         }
-                    assertIs<TransferRun.Interrupted>(result)
+                    assertEquals(
+                        TransferRun.Interrupted(TransferTotals(uncertain = 1), TransferError.Unknown),
+                        result,
+                    )
                 }
                 openLastFmTransfer(db).use { store ->
                     val runner = TransferRunner(store.journal, { now }) {}

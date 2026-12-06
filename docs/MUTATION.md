@@ -39,3 +39,28 @@ Keep remaining correctness gaps visible even before the mutation gate is integra
 The follow-up with weighted average tie-score, top-N and singleton tests ran the same selection:
 93 killed by tests, 4 timed out, 13 survived, 18 not covered (128 total). PIT reported 76%
 including timeouts, up from 71%. Outstanding mutants still require coverage or classification.
+
+## Spotify archive transfer to Last.fm
+
+The JDK 21 and PIT 1.30.2 probe uses the same class and test selection with and
+without the Kotlin filters in `io.github.dan323:pitest-kotlin-plugin:0.4.0`.
+The plugin SHA-256 is `8dae79e337fd19d42b0386f1590b8b4f116b1a527478d4f8d6c86cf17bb2200e`.
+The selection covers the archive policy, destination history and write orchestration:
+
+```text
+--targetClasses music.discovery.provider.lastfmimport.TransferPlanKt*,music.discovery.provider.lastfmimport.SpotifyArchiveDraft*,music.discovery.provider.lastfmimport.TransferRunner*
+--targetTests music.discovery.provider.lastfmimport.TransferPlanTest*,music.discovery.provider.lastfmimport.TransferBoundaryTest*
+--sourceDirs src/jvmMain/kotlin
+--outputFormats XML,HTML
+--threads 2
+```
+
+Keep the default PIT mutator selection unset in both runs. On the first green
+117-test suite, plain PIT found 106 test kills, 8 timeouts, 14 survivors and
+19 uncovered mutations (147 total). The remaining raw results map to Kotlin
+null checks and coroutine continuation bytecode, not the transfer rules.
+With default Kotlin filters alone, all 97 generated mutants in this selection
+were killed by tests, with no timeout, survivor or uncovered mutant. Tests
+exercise exact row and duration boundaries, duplicate pagination, account and
+track fingerprints, and ambiguous write recovery. This is not a whole-project
+score and does not enable a CI threshold or require the plugin in the build.
